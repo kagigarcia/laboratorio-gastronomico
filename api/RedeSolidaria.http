@@ -1,0 +1,296 @@
+# Chamadas de exemplo para a demonstração: dotnet run --project api -- demo
+# Rode "Entrar" primeiro: o editor guarda o cookie da sessão. Use os acessos mostrados na janela do servidor.
+# Lista completa, com todos os campos: http://localhost:5081/openapi/v1.json (só em desenvolvimento)
+@base = http://localhost:5081/api
+@json = application/json
+
+### Site público
+GET {{base}}/site
+
+### Doar
+POST {{base}}/ofertas
+Content-Type: {{json}}
+
+{ "alimento": "Banana", "quantidadeG": 12000, "condicao": "foraPadrao", "retirarAte": "2027-11-30T16:00:00-03:00", "local": "Feira de exemplo", "nome": "Pessoa Exemplo", "contato": "(27) 90000-0009", "consentimento": true }
+
+### Acompanhar uma doação
+GET {{base}}/acompanhar/DEMQ2EXEMP
+
+### Código que não existe: 404
+GET {{base}}/acompanhar/NAOEXISTE1
+
+### Inscrição em oficina
+POST {{base}}/oficinas/2/inscricoes
+Content-Type: {{json}}
+
+{ "nome": "Pessoa Exemplo", "contato": "(27) 90000-0010", "menor": false, "consentimento": true }
+
+### Primeiro acesso (só no sistema de verdade, porta 5080, com o código da janela)
+POST http://localhost:5080/api/configuracao
+Content-Type: {{json}}
+
+{ "codigo": "CODIGO", "nome": "Coordenação", "email": "coordenacao@exemplo.test", "senha": "troque-esta-senha" }
+
+### Entrar
+POST {{base}}/sessao
+Content-Type: {{json}}
+
+{ "email": "EMAIL-DA-JANELA", "senha": "SENHA-DA-JANELA" }
+
+### Trocar senha
+PUT {{base}}/sessao/senha
+Content-Type: {{json}}
+
+{ "atual": "SENHA-ATUAL", "nova": "SENHA-NOVA-10" }
+
+### Sair
+DELETE {{base}}/sessao
+
+### ---------- Alimentos ----------
+GET {{base}}/equipe/painel?caderno=teste
+
+###
+GET {{base}}/equipe/ofertas?caderno=teste
+
+### Cadastrar quem doou
+POST {{base}}/equipe/ofertas/8/ofertante?caderno=teste
+
+### Pesar: a oferta vira lote
+POST {{base}}/equipe/ofertas/7/lote?caderno=teste
+Content-Type: {{json}}
+
+{ "ofertanteId": 1, "recebidoG": 7300 }
+
+### Recusar
+POST {{base}}/equipe/ofertas/8/recusa?caderno=teste
+Content-Type: {{json}}
+
+{ "motivo": "Sem transporte neste horário" }
+
+###
+GET {{base}}/equipe/lotes?caderno=teste
+
+###
+GET {{base}}/equipe/lotes/planilha?caderno=teste
+
+###
+GET {{base}}/equipe/lotes/6?caderno=teste
+
+### Triagem
+POST {{base}}/equipe/lotes/6/triagem?caderno=teste
+Content-Type: {{json}}
+
+{ "criterios": ["origem", "integridade", "conservacao", "higiene", "transporte"], "aprovadoG": 14000, "recusadoG": 1000, "motivoRecusa": "partes com mofo", "destinoRecusa": "Compostagem", "destino": "doacao", "pontoRetirada": "CEET Vasco Coutinho", "retirarAte": "2027-11-30T16:00:00-03:00" }
+
+### Refazer a triagem (coordenação)
+DELETE {{base}}/equipe/lotes/6/triagem?caderno=teste
+
+### Reservar
+POST {{base}}/equipe/lotes/4/reserva?caderno=teste
+Content-Type: {{json}}
+
+{ "receptorId": 1 }
+
+### Cancelar reserva
+DELETE {{base}}/equipe/lotes/4/reserva?caderno=teste
+
+### Confirmar entrega
+POST {{base}}/equipe/lotes/5/confirmacao?caderno=teste
+Content-Type: {{json}}
+
+{ "recebidoG": 10000, "comprovante": "Termo 12" }
+
+### Encerrar sem destino
+POST {{base}}/equipe/lotes/4/encerramento?caderno=teste
+Content-Type: {{json}}
+
+{ "motivo": "Ninguém retirou no prazo" }
+
+### Anular registro errado (coordenação)
+POST {{base}}/equipe/lotes/6/anulacao?caderno=teste
+Content-Type: {{json}}
+
+{ "motivo": "Registrado em duplicidade" }
+
+###
+GET {{base}}/equipe/parceiros?caderno=teste
+
+###
+POST {{base}}/equipe/ofertantes?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Sítio Exemplo", "contato": "(27) 90000-0011", "tipo": "Sítio", "anuenciaEm": "2026-12-10", "anuenciaEvidencia": "Pasta 1", "ativo": true }
+
+###
+PUT {{base}}/equipe/ofertantes/1?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Feirante Exemplo", "ativo": true }
+
+### Apagar dados pessoais
+DELETE {{base}}/equipe/ofertantes/3/dados?caderno=teste
+
+###
+POST {{base}}/equipe/receptores?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Instituição Exemplo 3", "rtNome": "Nutricionista Exemplo", "rtRegistro": "CRN 0000", "anuenciaEm": "2026-12-10", "anuenciaEvidencia": "Pasta 1", "ativo": true }
+
+###
+PUT {{base}}/equipe/receptores/2?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Instituição Exemplo 2", "ativo": true }
+
+### ---------- Cozinha ----------
+GET {{base}}/equipe/laboratorio?caderno=teste
+
+###
+POST {{base}}/equipe/ensaios?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Chips de banana", "familia": "snacks", "data": "2026-12-20", "responsavel": "Equipe", "processo": "1. Secar.", "pesoFinalG": 300, "umidade": 8, "resultado": "promissor", "ingredientes": [{ "loteId": 3, "nome": "Banana-da-terra", "brutoG": 1200, "liquidoG": 800 }] }
+
+###
+PUT {{base}}/equipe/ensaios/2?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Picles de chuchu", "familia": "conservas", "data": "2026-12-20", "responsavel": "Equipe", "processo": "1. Cobrir com salmoura ácida.", "ph": 4.1, "resultado": "promissor", "ingredientes": [{ "nome": "Chuchu", "brutoG": 1200, "liquidoG": 1010 }] }
+
+### Excluir ficha (coordenação)
+DELETE {{base}}/equipe/ensaios/2?caderno=teste
+
+###
+POST {{base}}/equipe/prototipos?caderno=teste
+Content-Type: {{json}}
+
+{ "ensaioId": 2 }
+
+###
+PUT {{base}}/equipe/prototipos/1?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Farinha de banana-da-terra", "uso": "educativo", "publicado": true }
+
+### ---------- Pessoas ----------
+GET {{base}}/equipe/formacao?caderno=teste
+
+###
+POST {{base}}/equipe/oficinas?caderno=teste
+Content-Type: {{json}}
+
+{ "titulo": "Oficina de exemplo", "data": "2027-04-10T14:00:00-03:00", "vagas": 20, "situacao": "aberta" }
+
+###
+PUT {{base}}/equipe/oficinas/2?caderno=teste
+Content-Type: {{json}}
+
+{ "titulo": "Secagem de frutas", "data": "2027-04-10T14:00:00-03:00", "vagas": 25, "situacao": "aberta" }
+
+###
+POST {{base}}/equipe/oficinas/2/inscricoes?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Pessoa Exemplo 2", "menor": false, "consentimento": true }
+
+### Chamada
+PUT {{base}}/equipe/oficinas/1/presenca?caderno=teste
+Content-Type: {{json}}
+
+{ "presentes": [1, 2] }
+
+### Apagar contatos (coordenação)
+DELETE {{base}}/equipe/oficinas/1/contatos?caderno=teste
+
+###
+POST {{base}}/equipe/estudantes?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Estudante Exemplo D", "turma": "Gastronomia", "bolsista": false, "autorizacao": "Pasta 2" }
+
+###
+PUT {{base}}/equipe/estudantes/1?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Estudante Exemplo A", "bolsista": true, "autorizacao": "Pasta 2", "notaAntes": 5, "notaDepois": 8 }
+
+###
+POST {{base}}/equipe/atividades?caderno=teste
+Content-Type: {{json}}
+
+{ "data": "2026-12-20", "descricao": "Aula de cortes", "supervisao": "Professora Exemplo", "estudantes": [1] }
+
+###
+DELETE {{base}}/equipe/atividades/1?caderno=teste
+
+### ---------- Projeto e ajustes ----------
+PUT {{base}}/equipe/entregas/diagnostico?caderno=teste
+Content-Type: {{json}}
+
+{ "situacao": "andamento" }
+
+###
+GET {{base}}/equipe/relatorios?caderno=teste
+
+###
+POST {{base}}/equipe/relatorios?caderno=teste
+Content-Type: {{json}}
+
+{ "de": "2026-12-01", "ate": "2026-12-31", "resumo": "Primeiro mês." }
+
+###
+GET {{base}}/equipe/relatorios/1?caderno=teste
+
+###
+PUT {{base}}/equipe/relatorios/1?caderno=teste
+Content-Type: {{json}}
+
+{ "de": "2026-12-01", "ate": "2026-12-31", "resumo": "Primeiro mês, revisado." }
+
+### Publicar totais oficiais no site
+POST {{base}}/equipe/publicacoes?caderno=oficial
+
+### Falta cumprir as entregas de segurança: 400
+PUT {{base}}/equipe/modo
+Content-Type: {{json}}
+
+{ "modo": "real" }
+
+###
+PUT {{base}}/equipe/contato
+Content-Type: {{json}}
+
+{ "contato": "Secretaria da escola" }
+
+###
+GET {{base}}/equipe/usuarios
+
+###
+POST {{base}}/equipe/usuarios
+Content-Type: {{json}}
+
+{ "nome": "Pessoa Nova", "email": "nova@exemplo.test", "senha": "troque-esta-senha", "perfil": "equipe" }
+
+###
+PUT {{base}}/equipe/usuarios/2/ativo
+Content-Type: {{json}}
+
+{ "ativo": true }
+
+###
+GET {{base}}/equipe/auditoria
+
+### ---------- Instituição que recebe (entre com o acesso de receptor) ----------
+GET {{base}}/receptor
+
+###
+POST {{base}}/receptor/lotes/4/reserva
+
+###
+DELETE {{base}}/receptor/lotes/4/reserva
+
+###
+POST {{base}}/receptor/lotes/5/confirmacao
+Content-Type: {{json}}
+
+{ "recebidoG": 10000 }

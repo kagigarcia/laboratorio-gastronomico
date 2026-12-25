@@ -1,0 +1,6 @@
+{
+  "profiles": {
+    "sistema": { "commandName": "Project", "launchBrowser": false },
+    "demo": { "commandName": "Project", "commandLineArgs": "demo", "launchBrowser": false, "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" } }
+  }
+}
