@@ -27,7 +27,7 @@ ul { padding-left: 4.5mm; } li { margin-bottom: .9mm; }
   </div>
   <div class="cols" style="grid-template-columns: 1fr 55mm 55mm; flex: 1; gap: 6mm">
     <div><h2>Quem doa</h2>
-      ${passo(1, 'Toque em “Quero doar”', 'Escolha o desenho do alimento e diga como ele está: fora do padrão, maduro ou sobra.')}
+      ${passo(1, 'Toque em “Quero doar”', 'Um alimento só ou uma caixa com vários. Toque nos desenhos e diga como está: fora do padrão, maduro ou sobra.')}
       ${passo(2, 'Peso e prazo', 'O peso pode ser aproximado. Escolha até quando dá para retirar.')}
       ${passo(3, 'Contato', 'Local, nome e telefone. Só a equipe vê.')}
       ${passo(4, 'Guarde o código', 'Com ele, a pessoa vê o caminho do alimento até o destino final.')}
@@ -49,9 +49,10 @@ ul { padding-left: 4.5mm; } li { margin-bottom: .9mm; }
     ${foto(img.receber, 'Área da instituição', '<strong>Instituição.</strong> Reserva, retira e confirma o peso na balança dela.')}
     ${foto(img.lote, 'Caminho de um lote', '<strong>Lote.</strong> O caminho completo, pronto para imprimir.')}
   </div>
-  <div class="cols" style="grid-template-columns: 1fr 1fr">
+  <div class="cols" style="grid-template-columns: 1fr 1fr 1fr; gap: 4mm; align-items: stretch">
     <div class="caixa"><h3>O que conta nos 100 kg</h3><p>O peso que a instituição confirmou ou que foi mesmo para a receita. Recusa, casca e lote sem destino ficam fora. O <strong>caderno de teste</strong>, com faixa amarela, nunca conta.</p></div>
     <div class="caixa"><h3>Antes da primeira doação real</h3><p>Abra o sistema por <strong>Abrir sistema</strong> e crie o acesso da coordenação. Em <strong>Ajustes</strong>, a lista mostra o que falta cumprir para começar.</p></div>
+    <div class="caixa"><h3>Receitas viram livro</h3><p>Em <strong>Cozinha</strong>, publique receitas e dicas. O <strong>Livro</strong> se monta sozinho: toque em <strong>Salvar em PDF</strong>.</p></div>
   </div>
   <footer class="pe"><span>Faça uma cópia dos dados toda semana (veja o README) e guarde em local restrito.</span><span>2 de 2</span></footer>
 </section></body></html>`;

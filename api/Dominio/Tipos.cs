@@ -11,6 +11,12 @@ public enum ResultadoEnsaio { Ajustar, Promissor, Descartado }
 public enum UsoPrototipo { Educativo, PodeAvancar }
 public enum SituacaoOficina { Planejada, Aberta, Realizada, Cancelada }
 public enum SituacaoEntrega { Pendente, Andamento, Concluida }
+public enum TipoAnexo { Entrega, Ensaio, Lote, Oficina, Ofertante, Receptor, Receita, Prototipo }
+public enum TipoReceita { Receita, Dica }
+public enum CategoriaReceita { Entradas, Principais, Acompanhamentos, Paes, Molhos, Doces, Bebidas }
+public enum SituacaoReceita { Enviada, Rascunho, Publicada }
+public enum Momento { Antes, Depois }
+public enum Preparo { Sim, EmParte, AindaNao }
 public enum NivelSeguranca { Ok, Atencao, NaoServir }
 
 /// <summary>Regra do projeto não atendida. A mensagem é escrita para a pessoa que está usando o sistema.</summary>

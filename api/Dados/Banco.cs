@@ -16,6 +16,9 @@ public sealed class Banco(DbContextOptions<Banco> opcoes) : DbContext(opcoes)
     public DbSet<Prototipo> Prototipos => Set<Prototipo>();
     public DbSet<Oficina> Oficinas => Set<Oficina>();
     public DbSet<Inscricao> Inscricoes => Set<Inscricao>();
+    public DbSet<Avaliacao> Avaliacoes => Set<Avaliacao>();
+    public DbSet<Receita> Receitas => Set<Receita>();
+    public DbSet<Anexo> Anexos => Set<Anexo>();
     public DbSet<Estudante> Estudantes => Set<Estudante>();
     public DbSet<Atividade> Atividades => Set<Atividade>();
     public DbSet<EntregaRegistro> Entregas => Set<EntregaRegistro>();
@@ -40,7 +43,7 @@ public sealed class Banco(DbContextOptions<Banco> opcoes) : DbContext(opcoes)
         m.Entity<Oferta>().HasIndex(o => o.Acompanhamento).IsUnique();
         m.Entity<Lote>(e =>
         {
-            e.HasOne(l => l.Oferta).WithOne(o => o.Lote).HasForeignKey<Lote>(l => l.OfertaId);
+            e.HasOne(l => l.Oferta).WithMany(o => o.Lotes).HasForeignKey(l => l.OfertaId);
             // Última barreira: o banco recusa conta que não fecha, mesmo se o código falhar.
             e.ToTable(t =>
             {
@@ -53,6 +56,8 @@ public sealed class Banco(DbContextOptions<Banco> opcoes) : DbContext(opcoes)
         m.Entity<Ingrediente>().HasOne(i => i.Lote).WithMany(l => l.Usos).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Prototipo>().HasOne(p => p.Ensaio).WithOne(e => e.Prototipo).HasForeignKey<Prototipo>(p => p.EnsaioId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Inscricao>().HasIndex(i => new { i.OficinaId, i.ChaveNome }).IsUnique();
+        m.Entity<Oficina>().HasIndex(o => o.AvaliacaoCodigo).IsUnique();
+        m.Entity<Anexo>().HasIndex(a => new { a.Tipo, a.Alvo });
         m.Entity<Publicacao>().HasIndex(p => p.Mes).IsUnique();
     }
 }

@@ -31,7 +31,7 @@ export const enderecoEquipe = (rota: string) => `/api/equipe${rota}?caderno=${ca
 export async function pedir<T = void>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', endereco: string, corpo?: unknown): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(endereco, { method: metodo, ...(corpo !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }) });
+    r = await fetch(endereco, { method: metodo, ...(corpo instanceof FormData ? { body: corpo } : corpo !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }) });
   } catch {
     throw new ErroApi('Sem conexão com o sistema. Confira a internet e tente de novo.', undefined, 0);
   }
@@ -54,6 +54,30 @@ export function useEquipe<T>(rota: string) {
   const c = useCaderno();
   return useQuery({ queryKey: ['equipe', c, rota], queryFn: () => equipe<T>('GET', rota) });
 }
+/** Foto grande demora no celular e leva a localização junto. Aqui ela é reduzida e sai sem esses dados. */
+async function reduzir(arquivo: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return arquivo;
+  const foto = await createImageBitmap(arquivo).catch(() => null);
+  if (!foto) return arquivo;
+  const escala = Math.min(1, 2000 / Math.max(foto.width, foto.height));
+  const tela = document.createElement('canvas');
+  [tela.width, tela.height] = [Math.round(foto.width * escala), Math.round(foto.height * escala)];
+  const c = tela.getContext('2d')!;
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, tela.width, tela.height);
+  c.drawImage(foto, 0, 0, tela.width, tela.height);
+  foto.close();
+  const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', 0.86));
+  return blob ? new File([blob], arquivo.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : arquivo;
+}
+export async function anexar(rota: string, original: File) {
+  const arquivo = await reduzir(original);
+  if (arquivo.size > 10_000_000) throw new ErroApi(`${original.name}: o limite é 10 MB.`);
+  const corpo = new FormData();
+  corpo.append('arquivo', arquivo);
+  await equipe('POST', rota, corpo);
+}
+
 /** Ação que grava algo e atualiza tudo o que está na tela. */
 export function useAcao<A = void, R = unknown>(f: (a: A) => Promise<R>) {
   return useMutation({ mutationFn: f, onSuccess: () => consultas.invalidateQueries() });

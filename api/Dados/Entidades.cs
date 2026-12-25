@@ -55,6 +55,8 @@ public sealed class Oferta
     /// <summary>Código aleatório do link de acompanhamento enviado a quem doa.</summary>
     public required string Acompanhamento { get; set; }
     public required string Alimento { get; set; }
+    /// <summary>Produtos de uma caixa. Vazio quando a doação é de um alimento só.</summary>
+    public List<string> Produtos { get; set; } = [];
     public int QuantidadeG { get; set; }
     public DateTimeOffset RetirarAte { get; set; }
     public Condicao Condicao { get; set; }
@@ -66,7 +68,8 @@ public sealed class Oferta
     public string? Motivo { get; set; }
     public int? OfertanteId { get; set; }
     public Ofertante? Ofertante { get; set; }
-    public Lote? Lote { get; set; }
+    /// <summary>Um lote por produto: cada um tem peso, triagem e destino próprios.</summary>
+    public List<Lote> Lotes { get; set; } = [];
     public bool Simulado { get; set; }
     public DateTimeOffset CriadaEm { get; set; }
 
@@ -187,6 +190,8 @@ public sealed class Oficina
     public int? Vagas { get; set; }
     public SituacaoOficina Situacao { get; set; }
     public bool Simulado { get; set; }
+    /// <summary>Código aleatório do link do questionário, mostrado em QR Code no dia da oficina.</summary>
+    public required string AvaliacaoCodigo { get; set; }
     public List<Inscricao> Inscricoes { get; set; } = [];
 }
 
@@ -201,6 +206,57 @@ public sealed class Inscricao
     public string? Responsavel { get; set; }
     public DateTimeOffset ConsentimentoEm { get; set; }
     public bool Presente { get; set; }
+}
+
+/// <summary>Respostas de uma pessoa em um momento da oficina. Sem nome, contato nem horário.</summary>
+public sealed class Avaliacao
+{
+    public int Id { get; set; }
+    public int OficinaId { get; set; }
+    public Oficina? Oficina { get; set; }
+    public Momento Momento { get; set; }
+    /// <summary>Id das perguntas acertadas.</summary>
+    public List<string> Certas { get; set; } = [];
+    public Preparo Preparo { get; set; }
+    public string? Comentario { get; set; }
+}
+
+/// <summary>Receita ou dica escrita pela equipe ou enviada pelo site.</summary>
+public sealed class Receita
+{
+    public int Id { get; set; }
+    public TipoReceita Tipo { get; set; }
+    public SituacaoReceita Situacao { get; set; }
+    public required string Titulo { get; set; }
+    public CategoriaReceita? Categoria { get; set; }
+    public string? Alimento { get; set; }
+    public int? Porcoes { get; set; }
+    public int? Minutos { get; set; }
+    public string? Ingredientes { get; set; }
+    public required string Preparo { get; set; }
+    public string? Aproveita { get; set; }
+    public string? Alergenicos { get; set; }
+    public string? Guardar { get; set; }
+    public string? Autor { get; set; }
+    public bool PeloSite { get; set; }
+    public bool Simulado { get; set; }
+    public DateTimeOffset CriadaEm { get; set; }
+}
+
+/// <summary>Foto ou documento de um registro. As listas nunca carregam o conteúdo.</summary>
+public sealed class Anexo
+{
+    public int Id { get; set; }
+    public TipoAnexo Tipo { get; set; }
+    /// <summary>Número do registro ou, nas entregas, o seu Id de texto.</summary>
+    public required string Alvo { get; set; }
+    public required string Nome { get; set; }
+    public required string Formato { get; set; }
+    public int Tamanho { get; set; }
+    public required byte[] Conteudo { get; set; }
+    public DateTimeOffset EnviadoEm { get; set; }
+    public int? EnviadoPorId { get; set; }
+    public Usuario? EnviadoPor { get; set; }
 }
 
 public sealed class Estudante

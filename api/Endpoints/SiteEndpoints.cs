@@ -22,6 +22,12 @@ internal static class SiteEndpoints
         g.MapPost("/oficinas/{id:int}/inscricoes", async (int id, InscreverRequest r, IPublicoService s, CancellationToken ct) =>
             TypedResults.Created((string?)null, await s.InscreverAsync(id, r, peloSite: true, ct))).WithSummary("Inscreve uma pessoa em oficina aberta");
 
+        g.MapPost("/receitas", async (EnviarReceitaRequest r, IReceitasService s, CancellationToken ct) => { await s.EnviarAsync(r, ct); return TypedResults.Accepted((string?)null); }).WithSummary("Envia receita ou dica para a equipe revisar");
+        g.MapGet("/livro", async (IReceitasService s, CancellationToken ct) => TypedResults.Ok(await s.LivroPublicoAsync(ct))).WithSummary("Livro de receitas, quando a coordenação abre");
+        g.MapGet("/livro/fotos/{id:int}", async (int id, HttpResponse resposta, IReceitasService s, CancellationToken ct) => EquipeEndpoints.Arquivo(await s.FotoAsync(id, ct), resposta)).WithSummary("Foto de uma receita publicada");
+        g.MapGet("/avaliacoes/{codigo}", async (string codigo, IAvaliacaoService s, CancellationToken ct) => TypedResults.Ok(await s.AbrirAsync(codigo, ct))).WithSummary("Abre o questionário de uma oficina");
+        g.MapPost("/avaliacoes/{codigo}", async (string codigo, ResponderRequest r, IAvaliacaoService s, CancellationToken ct) => TypedResults.Created((string?)null, await s.ResponderAsync(codigo, r, ct))).WithSummary("Responde sem se identificar");
+
         var a = api.MapGroup("").WithTags("Acesso");
         a.MapPost("/configuracao", async (ConfigurarRequest r, IAcessoService s, HttpContext http, CancellationToken ct) => await AbrirAsync(http, await s.ConfigurarAsync(r, ct)))
             .WithSummary("Cria o primeiro acesso da coordenação");

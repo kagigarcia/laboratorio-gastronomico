@@ -16,6 +16,8 @@ public interface IGestaoService
     Task<int> SalvarOficinaAsync(int? id, SalvarOficinaRequest r, CancellationToken ct);
     Task SalvarPresencaAsync(int oficinaId, IReadOnlyList<int> presentes, CancellationToken ct);
     Task ApagarContatosAsync(int oficinaId, CancellationToken ct);
+    Task ApagarParticipanteAsync(int inscricaoId, CancellationToken ct);
+    Task ApagarEstudanteAsync(int id, CancellationToken ct);
     Task<int> SalvarEstudanteAsync(int? id, SalvarEstudanteRequest r, CancellationToken ct);
     Task<int> CriarAtividadeAsync(CriarAtividadeRequest r, CancellationToken ct);
     Task ExcluirAtividadeAsync(int id, CancellationToken ct);
@@ -25,7 +27,7 @@ public interface IGestaoService
 }
 
 /// <summary>Painel, entregas, formação e relatórios.</summary>
-public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IIndicadoresService indicadores, IRedeService rede, ILaboratorioService laboratorio) : IGestaoService
+public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IIndicadoresService indicadores, IRedeService rede, ILaboratorioService laboratorio, IAvaliacaoService avaliacao) : IGestaoService
 {
     public static PainelPublicoResponse Ver(Publicacao p) => new(p.Mes, p.PublicadaEm, p.MassaG, p.Operacoes, p.Pessoas, p.Oficinas, p.Rodadas, p.Prototipos, p.Estudantes);
 
@@ -66,6 +68,8 @@ public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IInd
         }
         foreach (var o in (await db.Oficinas.AsNoTracking().Where(o => o.Simulado == quem.Simulado && o.Situacao == SituacaoOficina.Aberta).ToListAsync(ct)).Where(o => o.Data is { } d && Relogio.Dia(d) <= relogio.Hoje))
             t.Add(new(TipoTarefa.Oficina, o.Titulo, "É dia de registrar a presença.", "Fazer chamada", $"/equipe/formacao/{o.Id}", true));
+        foreach (var r in await db.Receitas.AsNoTracking().Where(r => r.Simulado == quem.Simulado && r.Situacao == SituacaoReceita.Enviada).OrderBy(r => r.Id).ToListAsync(ct))
+            t.Add(new(TipoTarefa.Receita, r.Titulo, r.Tipo == TipoReceita.Receita ? "Receita enviada pelo site, esperando revisão." : "Dica enviada pelo site, esperando revisão.", "Revisar", $"/equipe/receitas/{r.Id}", false));
         foreach (var e in entregas.Where(e => e.Situacao != SituacaoEntrega.Concluida && e.Prazo <= mes + 1))
             t.Add(new(TipoTarefa.Entrega, e.Titulo, e.Prazo < mes ? "O prazo da proposta já passou." : e.Prazo == mes ? "Vence neste mês." : "Vence no mês que vem.", "Ver entrega", $"/equipe/cronograma?abrir={e.Id}", e.Prazo < mes));
         return [.. t.OrderByDescending(x => x.Urgente).ThenBy(x => x.Tipo)];
@@ -119,8 +123,8 @@ public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IInd
         if (e.Libera && !quem.Coordenacao) throw new RegraException("Só a coordenação atualiza as entregas que liberam a operação real.", 403);
         var situacao = Regras.Escolha(r.Situacao, "situacao", "Situação");
         var evidencia = Regras.Opcional(r.Evidencia, "evidencia", "Evidência", 500);
-        if (situacao == SituacaoEntrega.Concluida && evidencia is null)
-            throw new RegraException("Para concluir, informe a evidência: um link ou onde o documento está guardado.", campo: "evidencia");
+        if (situacao == SituacaoEntrega.Concluida && evidencia is null && !await db.Anexos.AnyAsync(a => a.Tipo == TipoAnexo.Entrega && a.Alvo == id, ct))
+            throw new RegraException("Para concluir, anexe um arquivo ou informe a evidência: um link ou onde o documento está guardado.", campo: "evidencia");
         var x = await db.Entregas.FindAsync([id], ct) ?? db.Entregas.Add(new EntregaRegistro { Id = id }).Entity;
         (x.Situacao, x.Evidencia, x.Observacao) = (situacao, evidencia, Regras.Opcional(r.Observacao, "observacao", "Observação", 1000));
         x.ConcluidaEm = situacao == SituacaoEntrega.Concluida ? relogio.AteHoje(r.ConcluidaEm, "concluidaEm", "Data de conclusão") : null;
@@ -136,8 +140,8 @@ public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IInd
         var atividades = await db.Atividades.AsNoTracking().Include(a => a.Estudantes).Where(a => a.Estudantes.Any(e => e.Simulado == quem.Simulado)).OrderByDescending(a => a.Data).ThenByDescending(a => a.Id).ToListAsync(ct);
         return new(
             [.. oficinas.OrderBy(o => o.Data ?? DateTimeOffset.MaxValue).Select(o => new OficinaResponse(o.Id, o.Titulo, o.Descricao, o.Data, o.Local, o.Vagas, o.Situacao,
-                [.. o.Inscricoes.OrderBy(i => i.Nome, StringComparer.Create(Regras.PtBr, true)).Select(i => new InscricaoResponse(i.Id, i.Nome, i.Contato, i.Menor, i.Responsavel, i.Presente))]))],
-            [.. estudantes.Select(e => new EstudanteResponse(e.Id, e.Nome, e.Turma, e.Bolsista, e.Autorizacao, quem.Coordenacao ? e.NotaAntes : null, quem.Coordenacao ? e.NotaDepois : null, e.Atividades.Count))],
+                [.. o.Inscricoes.OrderBy(i => i.Nome, StringComparer.Create(Regras.PtBr, true)).Select(i => new InscricaoResponse(i.Id, i.Nome, i.Contato, i.Menor, i.Responsavel, i.Presente, i.Nome == Regras.DadosApagados))]))],
+            [.. estudantes.Select(e => new EstudanteResponse(e.Id, e.Nome, e.Turma, e.Bolsista, e.Autorizacao, quem.Coordenacao ? e.NotaAntes : null, quem.Coordenacao ? e.NotaDepois : null, e.Atividades.Count, e.Nome == Regras.DadosApagados))],
             [.. atividades.Select(a => new AtividadeResponse(a.Id, a.Data, a.Descricao, a.Supervisao, [.. a.Estudantes.Select(e => e.Nome).Order()]))]);
     }
 
@@ -146,7 +150,7 @@ public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IInd
     public async Task<int> SalvarOficinaAsync(int? id, SalvarOficinaRequest r, CancellationToken ct)
     {
         var titulo = Regras.Texto(r.Titulo, "titulo", "Título", 150);
-        var o = id is null ? db.Oficinas.Add(new Oficina { Titulo = titulo, Simulado = quem.Simulado }).Entity : await OficinaAsync(id.Value, ct);
+        var o = id is null ? db.Oficinas.Add(new Oficina { Titulo = titulo, Simulado = quem.Simulado, AvaliacaoCodigo = Regras.NovoCodigo(8) }).Entity : await OficinaAsync(id.Value, ct);
         var situacao = Regras.Escolha(r.Situacao, "situacao", "Situação");
         if (r.Data is null && situacao is SituacaoOficina.Aberta or SituacaoOficina.Realizada) throw new RegraException("Data e hora: informe quando será a oficina.", campo: "data");
         if (situacao == SituacaoOficina.Realizada)
@@ -185,10 +189,36 @@ public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IInd
         db.Auditar(quem, relogio, "apagou contatos de oficina", o.Titulo);
     }
 
+    /// <summary>
+    /// Apaga os dados de quem pediu, em todas as oficinas do mesmo caderno. Onde a pessoa esteve presente fica só a presença, sem nome;
+    /// a mesma chave aleatória em todas mantém certa a conta de pessoas distintas.
+    /// </summary>
+    public async Task ApagarParticipanteAsync(int inscricaoId, CancellationToken ct)
+    {
+        var oficina = await db.Oficinas.AsNoTracking().Include(o => o.Inscricoes).Where(o => o.Inscricoes.Any(i => i.Id == inscricaoId)).AcharAsync("Inscrição não encontrada.", ct);
+        var pessoa = oficina.Inscricoes.Single(i => i.Id == inscricaoId).ChaveNome;
+        var chave = $"apagado:{Regras.NovoCodigo(16)}";
+        foreach (var i in await db.Oficinas.Where(o => o.Simulado == oficina.Simulado).SelectMany(o => o.Inscricoes).Where(i => i.ChaveNome == pessoa).ToListAsync(ct))
+        {
+            if (!i.Presente) db.Inscricoes.Remove(i);
+            else (i.Nome, i.ChaveNome, i.Contato, i.Menor, i.Responsavel) = (Regras.DadosApagados, chave, null, false, null);
+        }
+        db.Auditar(quem, relogio, "apagou dados pessoais", "participante de oficina");
+    }
+
+    /// <summary>Apaga nome, turma e autorização. As atividades e as notas continuam nas somas, sem dizer de quem são.</summary>
+    public async Task ApagarEstudanteAsync(int id, CancellationToken ct)
+    {
+        var e = await db.Estudantes.Where(x => x.Id == id).AcharAsync("Estudante não encontrado.", ct);
+        (e.Nome, e.Turma, e.Autorizacao, e.Bolsista) = (Regras.DadosApagados, null, null, false);
+        db.Auditar(quem, relogio, "apagou dados pessoais", $"estudante {e.Id}");
+    }
+
     public async Task<int> SalvarEstudanteAsync(int? id, SalvarEstudanteRequest r, CancellationToken ct)
     {
         var nome = Regras.Texto(r.Nome, "nome", "Nome", 120);
         var e = id is null ? db.Estudantes.Add(new Estudante { Nome = nome, Simulado = quem.Simulado }).Entity : await db.Estudantes.Where(x => x.Id == id).AcharAsync("Estudante não encontrado.", ct);
+        if (e.Nome == Regras.DadosApagados && id is not null) throw new RegraException("Os dados desta pessoa foram apagados. Faça um cadastro novo.", 409);
         e.Nome = nome;
         e.Turma = Regras.Opcional(r.Turma, "turma", "Turma", 80);
         e.Bolsista = r.Bolsista;
@@ -254,6 +284,6 @@ public sealed class GestaoService(Banco db, Contexto quem, Relogio relogio, IInd
         var notas = await db.Estudantes.AsNoTracking().Where(e => e.Simulado == quem.Simulado && e.NotaAntes != null && e.NotaDepois != null).ToListAsync(ct);
         return new(Ver(r), quem.Simulado, periodo.Indicadores, acumulado.Indicadores, periodo.Massa, await indicadores.EntregasAsync(ct),
             await rede.LotesDoPeriodoAsync(r.De, r.Ate, ct), await laboratorio.EnsaiosDoPeriodoAsync(r.De, r.Ate, ct),
-            new(notas.Count, notas.Average(e => e.NotaAntes), notas.Average(e => e.NotaDepois)));
+            new(notas.Count, notas.Average(e => e.NotaAntes), notas.Average(e => e.NotaDepois)), await avaliacao.PeriodoAsync(r.De, r.Ate, ct));
     }
 }

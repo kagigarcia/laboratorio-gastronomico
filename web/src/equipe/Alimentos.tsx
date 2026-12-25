@@ -1,11 +1,12 @@
-import { Download, MessageCircle, Phone, Printer, ShieldCheck } from 'lucide-react';
+import { Download, MessageCircle, Phone, Plus, Printer, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { enderecoEquipe, equipe, useAcao, useEquipe } from '../api.ts';
 import { desenhoDe, Horti } from '../desenhos.tsx';
 import { CONDICAO, dia, hoje, kg, kgParaCampo, lerKg, plural, quando } from '../formato.ts';
 import type { Criado, Etapa, Livro, Lote, Oferta, Ofertante, Parceiros, Receptor, SituacaoLote } from '../tipos.ts';
-import { avisar, Balanca, Caminho, Confirmar, Enviar, Esperar, Janela, Marcar, PedirMotivo, Seletor, Selo, Texto, useForm, Vazio, Voltar, type Tom } from '../ui.tsx';
+import { avisar, Balanca, Caminho, Confirmar, Enviar, ErroCampo, Esperar, Janela, Marcar, PedirMotivo, Seletor, Selo, Texto, useForm, Vazio, Voltar, type Tom } from '../ui.tsx';
+import { Anexos } from './Anexos.tsx';
 import { BarraMeta } from './Hoje.tsx';
 import { useCoordenacao } from './Moldura.tsx';
 
@@ -32,8 +33,9 @@ export function Ofertas() {
               <article key={o.id} className={`cartao pilha oferta ${aberta === o.id ? 'destaque' : ''}`} ref={(e) => { if (e && aberta === o.id) { e.scrollIntoView({ block: 'center' }); setBusca({}, { replace: true }); } }}>
                 <header className="linha"><Horti tipo={desenhoDe(o.alimento)} /><div><h2>{o.alimento}, {kg(o.quantidadeG)}</h2><p className="suave">{CONDICAO[o.condicao]} · {o.protocolo}</p></div></header>
                 <p><Selo tom={o.vencida ? 'tomate' : 'amarelo'}>{o.vencida ? 'Prazo vencido' : 'Retirar até'} {quando(o.retirarAte)}</Selo></p>
+                {o.produtos.length > 3 && <p>{o.produtos.join(', ')}</p>}
                 <dl className="ficha-curta"><div><dt>Quem</dt><dd>{o.nome}{o.ofertanteCodigo && ` (${o.ofertanteCodigo})`}</dd></div><div><dt>Onde</dt><dd>{o.local}</dd></div></dl>
-                <Contato valor={o.contato} texto={`Olá! Aqui é da Rede Solidária do CEET Vasco Coutinho. Recebemos sua oferta de ${o.alimento.toLowerCase()} (${o.protocolo}). Vamos combinar a retirada?`} />
+                <Contato valor={o.contato} texto={`Olá! Aqui é da Rede Solidária do CEET Vasco Coutinho. Recebemos sua oferta de ${o.produtos.length ? 'uma ' : ''}${o.alimento.toLowerCase()} (${o.protocolo}). Vamos combinar a retirada?`} />
                 <div className="linha fundo">
                   {o.ofertanteId ? <button className="botao" onClick={() => setReceber(o)}>Chegou: pesar</button>
                     : <button className="botao" disabled={cadastrar.isPending} onClick={() => cadastrar.mutate(o, { onSuccess: (r) => avisar(`${o.nome} agora é ${r.codigo}.`) })}>Cadastrar quem doa</button>}
@@ -45,7 +47,7 @@ export function Ofertas() {
             {o.situacao === 'recebida' ? <Selo tom="verde">Virou {o.loteCodigo}</Selo> : <Selo tom="tomate">Recusada</Selo>}</li>)}</ul></section>}
         </>;
       }}</Esperar>
-      {receber && <Pesar o={receber} aoFechar={() => setReceber(null)} />}
+      {receber && (receber.produtos.length > 0 ? <PesarCaixa o={receber} aoFechar={() => setReceber(null)} /> : <Pesar o={receber} aoFechar={() => setReceber(null)} />)}
       {recusar && <PedirMotivo titulo={`Recusar ${recusar.alimento.toLowerCase()}`} texto="Quem ofereceu vê este motivo no link de acompanhamento. O contato é apagado." botao="Recusar oferta" sugestoes={['Não temos transporte nesse horário', 'Já passou do ponto de aproveitamento', 'Origem não identificada']}
         aoFechar={() => setRecusar(null)} acao={async (motivo) => { await recusa.mutateAsync({ id: recusar.id, motivo }); avisar('Oferta recusada.'); }} />}
     </div>
@@ -57,6 +59,31 @@ function Contato({ valor, texto }: { valor: string | null; texto: string }) {
   if (valor.includes('@')) return <p><a href={`mailto:${valor}`}>{valor}</a></p>;
   const n = valor.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   return <p className="linha"><a className="botao claro menor" href={`https://wa.me/55${n}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer"><MessageCircle aria-hidden="true" /> WhatsApp</a><a className="botao claro menor" href={`tel:+55${n}`}><Phone aria-hidden="true" /> {valor}</a></p>;
+}
+
+/** Caixa com vários produtos: um peso para cada, porque cada um vira um lote. */
+function PesarCaixa({ o, aoFechar }: { o: Oferta; aoFechar: () => void }) {
+  const f = useForm({ recebidoEm: hoje(), itens: o.produtos.map((nome, chave) => ({ chave, nome, kg: '' })) });
+  const salvar = useAcao((c: object) => equipe<Criado>('POST', `/ofertas/${o.id}/lote`, c));
+  const [criado, setCriado] = useState<Criado | null>(null);
+  const mudar = (n: number, x: object) => { f.falhar(null); f.definir((v) => ({ ...v, itens: v.itens.map((i, k) => (k === n ? { ...i, ...x } : i)) })); };
+  const soma = f.v.itens.reduce((t, i) => t + (Number(i.kg.replace(',', '.')) || 0) * 1000, 0);
+  if (criado) return <Janela titulo="Caixa registrada" aoFechar={aoFechar}><div className="pilha"><p>Cada produto virou um lote: <strong>{criado.codigo}</strong>. Separe e escreva o código em cada um. O próximo passo é a triagem.</p><Link className="botao" to="/equipe/lotes">Ver lotes</Link></div></Janela>;
+  return (
+    <Janela titulo="Pesar a caixa" aoFechar={aoFechar}>
+      <form className="pilha" onSubmit={f.enviar(async () => setCriado(await salvar.mutateAsync({ ofertanteId: o.ofertanteId, recebidoEm: f.v.recebidoEm || null, itens: f.v.itens.map((i, n) => ({ alimento: i.nome, recebidoG: lerKg(i.kg, `itens.${n}.recebidoG`, i.nome || 'Produto') })) })))}>
+        <p>Pese cada produto separado. Tire da lista o que não veio.</p>
+        <ul className="itens-caixa" data-campo="itens" tabIndex={-1}>{f.v.itens.map((i, n) => <li key={i.chave} className={f.erro?.campo?.startsWith(`itens.${n}.`) ? 'com-erro' : ''}>
+          <label><span>Produto</span><input name={`itens.${n}.alimento`} value={i.nome} autoComplete="off" onChange={(e) => mudar(n, { nome: e.target.value })} /></label>
+          <label><span>Peso (kg)</span><input name={`itens.${n}.recebidoG`} value={i.kg} inputMode="decimal" autoComplete="off" onChange={(e) => mudar(n, { kg: e.target.value })} /></label>
+          <button type="button" className="fechar" disabled={f.v.itens.length === 1} aria-label={`Tirar ${i.nome || 'produto'}`} onClick={() => f.definir((v) => ({ ...v, itens: v.itens.filter((_, k) => k !== n) }))}><Trash2 /></button></li>)}</ul>
+        <ErroCampo f={f} nome="itens" />
+        <div className="linha entre"><button type="button" className="botao claro menor" onClick={() => f.definir((v) => ({ ...v, itens: [...v.itens, { chave: Date.now(), nome: '', kg: '' }] }))}><Plus aria-hidden="true" /> Outro produto</button><p>Soma: <strong>{kg(soma)}</strong>. A oferta era de {kg(o.quantidadeG)}.</p></div>
+        <Texto f={f} nome="recebidoEm" rotulo="Dia em que chegou" type="date" max={hoje()} />
+        <Enviar f={f}>Criar lotes</Enviar>
+      </form>
+    </Janela>
+  );
 }
 
 function Pesar({ o, aoFechar }: { o: Oferta; aoFechar: () => void }) {
@@ -140,6 +167,7 @@ export function LotePagina() {
             {coord && l.usadoG === 0 && <>{['disponivel', 'emEnsaio', 'recusado', 'semDestino'].includes(l.situacao) && <button className="elo" onClick={() => setJanela('reabrir')}>Refazer a triagem</button>}{l.situacao !== 'anulado' && <button className="elo perigoso" onClick={() => setJanela('anular')}>Anular registro errado</button>}</>}
             <button className="elo" onClick={() => print()}><Printer aria-hidden="true" /> Imprimir caminho</button>
           </section>
+          <Anexos tipo="lote" alvo={l.id} titulo="Comprovante e fotos" dica="Termo de entrega assinado, foto da balança ou da caixa." />
           {janela === 'reservar' && <Reservar receptores={livro.data?.receptores ?? []} aoFechar={fechar} acao={(receptorId) => acao.mutateAsync({ metodo: 'POST', rota: '/reserva', corpo: { receptorId }, aviso: 'Lote reservado.' })} />}
           {janela === 'confirmar' && <ConfirmarEntrega l={l} aoFechar={fechar} acao={(corpo) => acao.mutateAsync({ metodo: 'POST', rota: '/confirmacao', corpo, aviso: 'Entrega confirmada. O peso já conta na meta.' })} />}
           {janela === 'liberar' && <Confirmar titulo="Cancelar a reserva?" texto={<p>O lote volta para a lista de disponíveis.</p>} botao="Cancelar reserva" aoFechar={fechar} acao={() => acao.mutateAsync({ metodo: 'DELETE', rota: '/reserva', aviso: 'Reserva cancelada.' })} />}
@@ -196,11 +224,12 @@ function EditarOfertante({ o, aoFechar }: { o: Ofertante | null; aoFechar: () =>
   const salvar = useAcao(() => equipe<Criado>(o ? 'PUT' : 'POST', `/ofertantes${o ? `/${o.id}` : ''}`, { ...f.v, anuenciaEm: f.v.anuenciaEm || null }));
   const apagar = useAcao(() => equipe('DELETE', `/ofertantes/${o!.id}/dados`));
   const [apagando, setApagando] = useState(false);
-  if (apagando) return <Confirmar perigo titulo={`Apagar os dados de ${o!.codigo}?`} texto={<p>Nome, contato, local e termo serão apagados e não poderão ser recuperados. Os pesos dos lotes continuam no livro, sem identificar a pessoa.</p>} botao="Apagar dados pessoais" aoFechar={aoFechar} acao={async () => { await apagar.mutateAsync(); avisar('Dados apagados.'); }} />;
+  if (apagando) return <Confirmar perigo titulo={`Apagar os dados de ${o!.codigo}?`} texto={<p>Nome, contato, local, termo e arquivos anexados serão apagados e não poderão ser recuperados. Os pesos dos lotes continuam no livro, sem identificar a pessoa.</p>} botao="Apagar dados pessoais" aoFechar={aoFechar} acao={async () => { await apagar.mutateAsync(); avisar('Dados apagados.'); }} />;
   return (
     <Janela titulo={o ? `Editar ${o.codigo}` : 'Cadastrar quem doa'} aoFechar={aoFechar}><form className="pilha" onSubmit={f.enviar(async () => { const r = await salvar.mutateAsync(); avisar(`${r.codigo} salvo.`); aoFechar(); })}>
       <Texto f={f} nome="nome" rotulo="Nome" /><Texto f={f} nome="contato" rotulo="Telefone ou e-mail" opcional /><div className="dois"><Texto f={f} nome="tipo" rotulo="Tipo" opcional placeholder="Feira, sítio, comércio" /><Texto f={f} nome="local" rotulo="Local" opcional /></div>
       <h3>Termo de anuência</h3><div className="dois"><Texto f={f} nome="anuenciaEm" rotulo="Assinado em" type="date" max={hoje()} /><Texto f={f} nome="anuenciaEvidencia" rotulo="Onde está guardado" /></div>
+      {o ? <Anexos tipo="ofertante" alvo={o.id} titulo="Termo digitalizado" /> : <p className="dica">Depois de salvar, você pode anexar o termo.</p>}
       <Marcar f={f} nome="ativo">Cadastro ativo</Marcar><Enviar f={f}>Salvar</Enviar>{o && <button type="button" className="elo perigoso" onClick={() => setApagando(true)}>Apagar dados pessoais</button>}</form></Janela>
   );
 }
@@ -213,6 +242,7 @@ function EditarReceptor({ r, aoFechar }: { r: Receptor | null; aoFechar: () => v
       <Texto f={f} nome="nome" rotulo="Nome da instituição" /><div className="dois"><Texto f={f} nome="contato" rotulo="Telefone ou e-mail" opcional /><Texto f={f} nome="capacidade" rotulo="Quanto consegue retirar" opcional placeholder="Até 30 kg por vez" /></div>
       <h3>Responsável técnico</h3><p className="dica">Exigido pela Lei nº 15.224/2025, art. 14. Sem ele, a instituição não consegue reservar.</p><div className="dois"><Texto f={f} nome="rtNome" rotulo="Nome" /><Texto f={f} nome="rtRegistro" rotulo="Registro profissional" placeholder="CRN 0000" /></div>
       <h3>Termo de anuência</h3><div className="dois"><Texto f={f} nome="anuenciaEm" rotulo="Assinado em" type="date" max={hoje()} /><Texto f={f} nome="anuenciaEvidencia" rotulo="Onde está guardado" /></div>
+      {r ? <Anexos tipo="receptor" alvo={r.id} titulo="Termo digitalizado" /> : <p className="dica">Depois de salvar, você pode anexar o termo.</p>}
       <Marcar f={f} nome="ativo">Cadastro ativo</Marcar><Enviar f={f}>Salvar</Enviar></form></Janela>
   );
 }

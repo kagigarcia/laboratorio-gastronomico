@@ -27,15 +27,16 @@ export interface FichaPublica {
 export interface Site {
   projeto: Projeto; modo: Modo; contato: string | null; precisaConfigurar: boolean; usuario: Sessao | null; painel: PainelPublico | null;
   oficinas: OficinaPublica[]; fichas: FichaPublica[]; materiais: { titulo: string; link: string }[];
+  receitas: ReceitaPublica[]; livroLiberado: boolean;
 }
 export type EstadoEtapa = 'feita' | 'atual' | 'futura' | 'interrompida';
 export interface Etapa { titulo: string; texto: string; estado: EstadoEtapa; em: string | null }
-export interface Acompanhamento { protocolo: string; alimento: string; quantidadeG: number; simulado: boolean; encerrado: boolean; resumo: string; etapas: Etapa[] }
+export interface Acompanhamento { protocolo: string; alimento: string; quantidadeG: number; simulado: boolean; encerrado: boolean; resumo: string; etapas: Etapa[]; caixa: { alimento: string; recebidoG: number; encerrado: boolean; resumo: string; etapas: Etapa[] }[] }
 
 export interface Oferta {
   id: number; protocolo: string; alimento: string; quantidadeG: number; condicao: Condicao; retirarAte: string; vencida: boolean; local: string | null; nome: string | null;
   contato: string | null; situacao: 'nova' | 'recebida' | 'recusada'; motivo: string | null; criadaEm: string; ofertanteId: number | null; ofertanteCodigo: string | null;
-  ofertanteComAnuencia: boolean; loteCodigo: string | null;
+  ofertanteComAnuencia: boolean; loteCodigo: string | null; produtos: string[];
 }
 export interface Lote {
   id: number; codigo: string; alimento: string; ofertanteCodigo: string; recebidoEm: string; recebidoG: number; criterios: string[]; aprovadoG: number | null;
@@ -66,20 +67,46 @@ export interface Prototipo {
 export interface LoteCozinha { id: number; codigo: string; alimento: string; saldoG: number }
 export interface Laboratorio { ensaios: Ensaio[]; prototipos: Prototipo[]; lotes: LoteCozinha[] }
 
-export type TipoTarefa = 'oferta' | 'triagem' | 'receptor' | 'retirada' | 'cozinha' | 'oficina' | 'entrega';
+export type TipoTarefa = 'oferta' | 'triagem' | 'receptor' | 'retirada' | 'cozinha' | 'oficina' | 'receita' | 'entrega';
 export interface Tarefa { tipo: TipoTarefa; titulo: string; detalhe: string; botao: string; link: string; urgente: boolean }
 export interface Indicador { id: string; meta: number; nome: string; previsto: number; realizado: number; unidade: string | null; prazo: number; detalhe: string | null; evidencia: string }
-export interface Entrega { id: string; titulo: string; prazo: number; libera: boolean; publica: boolean; situacao: SituacaoEntrega; evidencia: string | null; observacao: string | null; concluidaEm: string | null }
+export interface Entrega { id: string; titulo: string; prazo: number; libera: boolean; publica: boolean; situacao: SituacaoEntrega; evidencia: string | null; observacao: string | null; concluidaEm: string | null; anexos: number }
 export interface Painel { mesAtual: number; tarefas: Tarefa[]; indicadores: Indicador[]; massa: Massa; entregas: Entrega[]; previa: PainelPublico; publicacoes: PainelPublico[] }
-export interface Inscricao { id: number; nome: string; contato: string | null; menor: boolean; responsavel: string | null; presente: boolean }
+export interface Inscricao { id: number; nome: string; contato: string | null; menor: boolean; responsavel: string | null; presente: boolean; apagado: boolean }
 export interface Oficina { id: number; titulo: string; descricao: string | null; data: string | null; local: string | null; vagas: number | null; situacao: SituacaoOficina; inscricoes: Inscricao[] }
-export interface Estudante { id: number; nome: string; turma: string | null; bolsista: boolean; autorizacao: string | null; notaAntes: number | null; notaDepois: number | null; atividades: number }
+export interface Estudante { id: number; nome: string; turma: string | null; bolsista: boolean; autorizacao: string | null; notaAntes: number | null; notaDepois: number | null; atividades: number; apagado: boolean }
 export interface Atividade { id: number; data: string; descricao: string; supervisao: string; estudantes: string[] }
 export interface Formacao { oficinas: Oficina[]; estudantes: Estudante[]; atividades: Atividade[] }
 export interface Relatorio { id: number; de: string; ate: string; bolsista: string | null; resumo: string | null; dificuldades: string | null; proximos: string | null }
 export interface RelatorioCompleto {
   relatorio: Relatorio; simulado: boolean; periodo: Indicador[]; acumulado: Indicador[]; massa: Massa; entregas: Entrega[]; lotes: Lote[]; ensaios: Ensaio[];
-  aprendizagem: { estudantes: number; antes: number | null; depois: number | null };
+  aprendizagem: { estudantes: number; antes: number | null; depois: number | null }; avaliacao: { oficinas: number; total: number; antes: MomentoAvaliacao; depois: MomentoAvaliacao };
+}
+export type TipoAnexo = 'entrega' | 'ensaio' | 'lote' | 'oficina' | 'ofertante' | 'receptor' | 'receita' | 'prototipo';
+export interface Anexo { id: number; nome: string; imagem: boolean; bytes: number; enviadoEm: string; enviadoPor: string | null; podeExcluir: boolean }
+
+export type Momento = 'antes' | 'depois';
+export type Preparo = 'sim' | 'emParte' | 'aindaNao';
+export interface Pergunta { id: string; texto: string; opcoes: string[] }
+export interface Questionario { oficina: string; data: string | null; simulado: boolean; perguntas: Pergunta[] }
+export interface Respondida { acertos: number | null; total: number; correcao: { pergunta: string; acertou: boolean; certa: string; porque: string }[] }
+export interface MomentoAvaliacao { respostas: number; media: number | null; preparados: number; emParte: number; aindaNao: number }
+export interface Avaliacao { codigo: string; total: number; antes: MomentoAvaliacao; depois: MomentoAvaliacao; perguntas: { pergunta: string; antes: number; depois: number }[]; comentarios: string[]; questionario: Pergunta[] }
+
+export type TipoReceita = 'receita' | 'dica';
+export type Categoria = 'entradas' | 'principais' | 'acompanhamentos' | 'paes' | 'molhos' | 'doces' | 'bebidas';
+export interface ReceitaPublica {
+  id: number; tipo: TipoReceita; titulo: string; categoria: Categoria | null; alimento: string | null; porcoes: number | null; minutos: number | null; ingredientes: string | null;
+  preparo: string; aproveita: string | null; alergenicos: string | null; guardar: string | null; autor: string | null; fotoId: number | null;
+}
+export interface Receita { id: number; situacao: 'enviada' | 'rascunho' | 'publicada'; peloSite: boolean; criadaEm: string; conteudo: ReceitaPublica }
+export interface FichaLivro {
+  id: number; codigo: string; nome: string; familia: Familia; porcoes: number | null; pesoFinalG: number | null; ingredientes: { nome: string; liquidoG: number }[]; modoPreparo: string;
+  pontosControle: string; alergenicos: string; armazenamento: string | null; limitacoes: string | null; uso: 'educativo' | 'podeAvancar'; fotoId: number | null;
+}
+export interface LivroReceitas {
+  titulo: string; apresentacao: string; agradecimentos: string | null; referencias: string | null; liberado: boolean; simulado: boolean; ano: number;
+  receitas: ReceitaPublica[]; fichas: FichaLivro[]; dicas: ReceitaPublica[];
 }
 export interface Usuario { id: number; nome: string; email: string; perfil: Perfil; receptorCodigo: string | null; ativo: boolean }
 export interface Auditoria { quando: string; quem: string | null; acao: string; alvo: string | null }

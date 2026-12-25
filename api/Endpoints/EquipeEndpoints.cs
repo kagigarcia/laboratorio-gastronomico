@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using RedeSolidaria.Contratos;
+using RedeSolidaria.Dominio;
 using RedeSolidaria.Servicos;
 
 namespace RedeSolidaria.Endpoints;
@@ -50,6 +53,17 @@ internal static class EquipeEndpoints
         g.MapPut("/prototipos/{id:int}", async (int id, SalvarPrototipoRequest r, ILaboratorioService s, CancellationToken ct) => TypedResults.Ok(await s.SalvarPrototipoAsync(id, r, ct))).WithSummary("Altera a ficha técnica");
     }
 
+    public static void MapReceitas(this RouteGroupBuilder e)
+    {
+        var g = e.MapGroup("").WithTags("Receitas");
+        g.MapGet("/receitas", async (IReceitasService s, CancellationToken ct) => TypedResults.Ok(await s.ListarAsync(ct))).WithSummary("Receitas e dicas, com as enviadas pelo site primeiro");
+        g.MapPost("/receitas", async (SalvarReceitaRequest r, IReceitasService s, CancellationToken ct) => Criado("receitas", new(await s.SalvarAsync(null, r, ct), ""))).WithSummary("Cadastra receita ou dica");
+        g.MapPut("/receitas/{id:int}", async (int id, SalvarReceitaRequest r, IReceitasService s, CancellationToken ct) => TypedResults.Ok(new CriadoResponse(await s.SalvarAsync(id, r, ct), ""))).WithSummary("Revisa e publica");
+        g.MapDelete("/receitas/{id:int}", async (int id, IReceitasService s, CancellationToken ct) => { await s.ExcluirAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Exclui receita ou dica");
+        g.MapGet("/livro", async (IReceitasService s, CancellationToken ct) => TypedResults.Ok(await s.LivroDaEquipeAsync(ct))).WithSummary("Prévia do livro de receitas");
+        g.MapPut("/livro", async (SalvarLivroRequest r, IReceitasService s, CancellationToken ct) => { await s.SalvarLivroAsync(r, ct); return TypedResults.NoContent(); }).RequireAuthorization("Coordenacao").WithSummary("Textos do livro e abertura no site");
+    }
+
     public static void MapGestao(this RouteGroupBuilder e)
     {
         var g = e.MapGroup("").WithTags("Gestão");
@@ -62,9 +76,13 @@ internal static class EquipeEndpoints
         f.MapPut("/oficinas/{id:int}", async (int id, SalvarOficinaRequest r, IGestaoService s, CancellationToken ct) => TypedResults.Ok(new CriadoResponse(await s.SalvarOficinaAsync(id, r, ct), ""))).WithSummary("Altera oficina");
         f.MapPost("/oficinas/{id:int}/inscricoes", async (int id, InscreverRequest r, IPublicoService s, CancellationToken ct) => TypedResults.Created((string?)null, await s.InscreverAsync(id, r, peloSite: false, ct))).WithSummary("Inclui participante");
         f.MapPut("/oficinas/{id:int}/presenca", async (int id, PresencaRequest r, IGestaoService s, CancellationToken ct) => { await s.SalvarPresencaAsync(id, r.Presentes ?? [], ct); return TypedResults.NoContent(); }).WithSummary("Registra a chamada");
+        f.MapGet("/oficinas/{id:int}/avaliacao", async (int id, IAvaliacaoService s, CancellationToken ct) => TypedResults.Ok(await s.ResultadoAsync(id, ct))).WithSummary("Resultado da avaliação, sem nomes");
         f.MapPost("/atividades", async (CriarAtividadeRequest r, IGestaoService s, CancellationToken ct) => Criado("formacao", new(await s.CriarAtividadeAsync(r, ct), ""))).WithSummary("Registra atividade supervisionada");
         var fc = f.MapGroup("").RequireAuthorization("Coordenacao");
         fc.MapDelete("/oficinas/{id:int}/contatos", async (int id, IGestaoService s, CancellationToken ct) => { await s.ApagarContatosAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Apaga os contatos da oficina");
+        fc.MapDelete("/inscricoes/{id:int}/dados", async (int id, IGestaoService s, CancellationToken ct) => { await s.ApagarParticipanteAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Apaga os dados de um participante em todas as oficinas");
+        fc.MapDelete("/oficinas/{id:int}/avaliacao", async (int id, IAvaliacaoService s, CancellationToken ct) => { await s.ApagarAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Apaga as respostas da avaliação");
+        fc.MapDelete("/estudantes/{id:int}/dados", async (int id, IGestaoService s, CancellationToken ct) => { await s.ApagarEstudanteAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Apaga os dados pessoais de um estudante");
         fc.MapPost("/estudantes", async (SalvarEstudanteRequest r, IGestaoService s, CancellationToken ct) => Criado("formacao", new(await s.SalvarEstudanteAsync(null, r, ct), ""))).WithSummary("Cadastra estudante");
         fc.MapPut("/estudantes/{id:int}", async (int id, SalvarEstudanteRequest r, IGestaoService s, CancellationToken ct) => TypedResults.Ok(new CriadoResponse(await s.SalvarEstudanteAsync(id, r, ct), ""))).WithSummary("Altera estudante");
         fc.MapDelete("/atividades/{id:int}", async (int id, IGestaoService s, CancellationToken ct) => { await s.ExcluirAtividadeAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Exclui atividade");
@@ -74,6 +92,26 @@ internal static class EquipeEndpoints
         r.MapGet("/{id:int}", async (int id, IGestaoService s, CancellationToken ct) => TypedResults.Ok(await s.RelatorioAsync(id, ct))).WithSummary("Relatório com as tabelas preenchidas");
         r.MapPost("", async (SalvarRelatorioRequest q, IGestaoService s, CancellationToken ct) => Criado("relatorios", new(await s.SalvarRelatorioAsync(null, q, ct), ""))).WithSummary("Cria relatório");
         r.MapPut("/{id:int}", async (int id, SalvarRelatorioRequest q, IGestaoService s, CancellationToken ct) => TypedResults.Ok(new CriadoResponse(await s.SalvarRelatorioAsync(id, q, ct), ""))).WithSummary("Altera relatório");
+    }
+
+    /// <summary>Fotos e documentos. A verificação de origem em Program.cs e o cookie SameSite=Strict barram envio por outro site.</summary>
+    public static void MapAnexos(this RouteGroupBuilder e)
+    {
+        const long pedido = AnexosService.TamanhoMaximo + 500_000; // Sobra para o cabeçalho do formulário.
+        var a = e.MapGroup("/anexos").WithTags("Anexos");
+        a.MapGet("/{tipo}/{alvo}", async (string tipo, string alvo, IAnexosService s, CancellationToken ct) => TypedResults.Ok(await s.ListarAsync(Tipo(tipo), alvo, ct))).WithSummary("Lista os arquivos de um registro");
+        a.MapPost("/{tipo}/{alvo}", async (string tipo, string alvo, IFormFile arquivo, IAnexosService s, CancellationToken ct) =>
+        {
+            await using var conteudo = arquivo.OpenReadStream();
+            var x = await s.GuardarAsync(Tipo(tipo), alvo, arquivo.FileName, conteudo, ct);
+            return TypedResults.Created($"/api/equipe/anexos/{x.Id}", x);
+        }).WithMetadata(new RequestSizeLimitAttribute(pedido)).WithFormOptions(multipartBodyLengthLimit: pedido).DisableAntiforgery().WithSummary("Guarda uma foto ou um PDF de até 10 MB");
+        a.MapGet("/{id:int}", async (int id, HttpResponse resposta, IAnexosService s, CancellationToken ct) =>
+        {
+            var x = await s.AbrirAsync(id, ct);
+            return Arquivo(x, resposta);
+        }).WithSummary("Abre um arquivo");
+        a.MapDelete("/{id:int}", async (int id, IAnexosService s, CancellationToken ct) => { await s.ExcluirAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Exclui um arquivo");
     }
 
     public static void MapCoordenacao(this RouteGroupBuilder e)
@@ -96,6 +134,18 @@ internal static class EquipeEndpoints
         g.MapPost("/lotes/{id:int}/reserva", async (int id, IRedeService s, CancellationToken ct) => { await s.ReceptorReservarAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Reserva um lote");
         g.MapDelete("/lotes/{id:int}/reserva", async (int id, IRedeService s, CancellationToken ct) => { await s.ReceptorCancelarAsync(id, ct); return TypedResults.NoContent(); }).WithSummary("Desiste da reserva");
         g.MapPost("/lotes/{id:int}/confirmacao", async (int id, ConfirmarRequest r, IRedeService s, CancellationToken ct) => { await s.ReceptorConfirmarAsync(id, r, ct); return TypedResults.NoContent(); }).WithSummary("Confirma o peso recebido");
+    }
+
+    private static TipoAnexo Tipo(string texto) => Array.Find(Enum.GetNames<TipoAnexo>(), n => n.Equals(texto, StringComparison.OrdinalIgnoreCase)) is { } nome
+        ? Enum.Parse<TipoAnexo>(nome) : throw new RegraException("Endereço não encontrado.", 404);
+
+    /// <summary>Foto abre na tela; PDF é baixado.</summary>
+    internal static IResult Arquivo(AnexoArquivo x, HttpResponse resposta)
+    {
+        var modo = new ContentDispositionHeaderValue(x.Formato == Regras.Pdf ? "attachment" : "inline");
+        modo.SetHttpFileName(x.Nome);
+        resposta.Headers.ContentDisposition = modo.ToString();
+        return TypedResults.Bytes(x.Conteudo, x.Formato);
     }
 
     private static Microsoft.AspNetCore.Http.HttpResults.Created<CriadoResponse> Criado(string recurso, CriadoResponse r) => TypedResults.Created($"/api/equipe/{recurso}/{r.Id}", r);

@@ -60,7 +60,9 @@ public sealed class IndicadoresService(Banco db) : IIndicadoresService
             new("piloto", 1, "Piloto digital gratuito testado e documentado", 1, Feito("piloto_digital"), null, 5, null, "Guia de uso e registros de teste"),
             new("anuencias", 1, "Ofertante e receptor com anuência e condições verificadas", 2, Math.Min(1, ofertantes) + Math.Min(1, receptores), null, 3,
                 $"Quem doa: {ofertantes}. Quem recebe: {receptores}", "Termos de anuência"),
-            new("operacoes", 1, "Operações reais de triagem ou encaminhamento", Projeto.MetaOperacoes, triados.Count, null, 10, null, "Livro de lotes"),
+            new("operacoes", 1, "Operações reais de triagem ou encaminhamento", Projeto.MetaOperacoes,
+                triados.Select(l => l.OfertaId).Distinct().Count(), null, 10, null, // Uma caixa com vários produtos é uma operação só.
+                "Livro de lotes"),
             new("massa", 1, "Hortifrúti apto aproveitado, sem dupla contagem", Projeto.MetaKg, massa.TotalG / 1000d, "kg", 10, null, "Pesagens e comprovantes"),
             new("rodadas", 2, "Rodadas experimentais registradas", 10, rodadas, null, 8, null, "Fichas de ensaio e fotos"),
             new("prototipos", 2, "Protótipos selecionados e descritos", 5, prototipos.Count, null, 8, null, "Relatório de testes"),
@@ -82,10 +84,11 @@ public sealed class IndicadoresService(Banco db) : IIndicadoresService
     public async Task<IReadOnlyList<EntregaResponse>> EntregasAsync(CancellationToken ct)
     {
         var salvas = await db.Entregas.AsNoTracking().ToDictionaryAsync(e => e.Id, ct);
+        var anexos = await db.Anexos.Where(a => a.Tipo == TipoAnexo.Entrega).GroupBy(a => a.Alvo).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.N, ct);
         return [.. Projeto.Entregas.Select(e =>
         {
             var s = salvas.GetValueOrDefault(e.Id);
-            return new EntregaResponse(e.Id, e.Titulo, e.Prazo, e.Libera, e.Publica, s?.Situacao ?? SituacaoEntrega.Pendente, s?.Evidencia, s?.Observacao, s?.ConcluidaEm);
+            return new EntregaResponse(e.Id, e.Titulo, e.Prazo, e.Libera, e.Publica, s?.Situacao ?? SituacaoEntrega.Pendente, s?.Evidencia, s?.Observacao, s?.ConcluidaEm, anexos.GetValueOrDefault(e.Id));
         })];
     }
 }

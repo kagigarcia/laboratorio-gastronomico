@@ -12,11 +12,11 @@ public sealed record MassaResponse(int TotalG, int DoadoG, int PedagogicoG, int 
 public sealed record TarefaResponse(TipoTarefa Tipo, string Titulo, string Detalhe, string Botao, string Link, bool Urgente);
 
 /// <summary>Assunto de uma tarefa.</summary>
-public enum TipoTarefa { Oferta, Triagem, Receptor, Retirada, Cozinha, Oficina, Entrega }
+public enum TipoTarefa { Oferta, Triagem, Receptor, Retirada, Cozinha, Oficina, Receita, Entrega }
 
 /// <summary>Entrega prevista na proposta, com a situação atual.</summary>
 public sealed record EntregaResponse(
-    string Id, string Titulo, int Prazo, bool Libera, bool Publica, SituacaoEntrega Situacao, string? Evidencia, string? Observacao, DateOnly? ConcluidaEm);
+    string Id, string Titulo, int Prazo, bool Libera, bool Publica, SituacaoEntrega Situacao, string? Evidencia, string? Observacao, DateOnly? ConcluidaEm, int Anexos);
 
 /// <summary>Tela inicial e painel da equipe.</summary>
 public sealed record PainelResponse(
@@ -33,14 +33,14 @@ public sealed record SalvarEntregaRequest
 }
 
 /// <summary>Pessoa inscrita em oficina.</summary>
-public sealed record InscricaoResponse(int Id, string Nome, string? Contato, bool Menor, string? Responsavel, bool Presente);
+public sealed record InscricaoResponse(int Id, string Nome, string? Contato, bool Menor, string? Responsavel, bool Presente, bool Apagado);
 
 /// <summary>Oficina com inscritos.</summary>
 public sealed record OficinaResponse(
     int Id, string Titulo, string? Descricao, DateTimeOffset? Data, string? Local, int? Vagas, SituacaoOficina Situacao, IReadOnlyList<InscricaoResponse> Inscricoes);
 
 /// <summary>Estudante do projeto. As notas só aparecem para a coordenação.</summary>
-public sealed record EstudanteResponse(int Id, string Nome, string? Turma, bool Bolsista, string? Autorizacao, double? NotaAntes, double? NotaDepois, int Atividades);
+public sealed record EstudanteResponse(int Id, string Nome, string? Turma, bool Bolsista, string? Autorizacao, double? NotaAntes, double? NotaDepois, int Atividades, bool Apagado);
 
 /// <summary>Atividade supervisionada.</summary>
 public sealed record AtividadeResponse(int Id, DateOnly Data, string Descricao, string Supervisao, IReadOnlyList<string> Estudantes);
@@ -103,4 +103,5 @@ public sealed record AprendizagemResponse(int Estudantes, double? Antes, double?
 /// <summary>Relatório com as tabelas preenchidas pelo sistema.</summary>
 public sealed record RelatorioCompletoResponse(
     RelatorioResponse Relatorio, bool Simulado, IReadOnlyList<IndicadorResponse> Periodo, IReadOnlyList<IndicadorResponse> Acumulado, MassaResponse Massa,
-    IReadOnlyList<EntregaResponse> Entregas, IReadOnlyList<LoteResponse> Lotes, IReadOnlyList<EnsaioResponse> Ensaios, AprendizagemResponse Aprendizagem);
+    IReadOnlyList<EntregaResponse> Entregas, IReadOnlyList<LoteResponse> Lotes, IReadOnlyList<EnsaioResponse> Ensaios, AprendizagemResponse Aprendizagem,
+    AvaliacaoPeriodoResponse Avaliacao);

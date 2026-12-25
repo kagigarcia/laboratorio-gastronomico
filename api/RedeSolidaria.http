@@ -294,3 +294,97 @@ POST {{base}}/receptor/lotes/5/confirmacao
 Content-Type: {{json}}
 
 { "recebidoG": 10000 }
+
+### ---------- Caixa com vários produtos ----------
+POST {{base}}/ofertas
+Content-Type: {{json}}
+
+{ "produtos": ["Tomate", "Cenoura", "Banana"], "quantidadeG": 12000, "condicao": "foraPadrao", "retirarAte": "2027-11-30T16:00:00-03:00", "local": "Feira de exemplo", "nome": "Pessoa Exemplo", "contato": "(27) 90000-0009", "consentimento": true }
+
+### Pesar a caixa: cada produto vira um lote
+POST {{base}}/equipe/ofertas/9/lote?caderno=teste
+Content-Type: {{json}}
+
+{ "ofertanteId": 2, "recebidoEm": "2026-12-26", "itens": [{ "alimento": "Abobrinha", "recebidoG": 5000 }, { "alimento": "Pepino", "recebidoG": 4500 }] }
+
+### ---------- Receitas e livro ----------
+### Enviar pelo site
+POST {{base}}/receitas
+Content-Type: {{json}}
+
+{ "tipo": "dica", "titulo": "Talos no arroz", "preparo": "Pique e refogue junto.", "autor": "Pessoa Exemplo", "consentimento": true }
+
+### Livro público
+GET {{base}}/livro
+
+### Foto do livro (número do arquivo)
+GET {{base}}/livro/fotos/1
+
+###
+GET {{base}}/equipe/receitas?caderno=teste
+
+###
+POST {{base}}/equipe/receitas?caderno=teste
+Content-Type: {{json}}
+
+{ "tipo": "receita", "titulo": "Salada de casca", "categoria": "entradas", "ingredientes": "1 xícara de casca de melancia\n1 tomate", "preparo": "Pique tudo.\nMisture.", "alergenicos": "Nenhum", "publicar": true }
+
+###
+PUT {{base}}/equipe/receitas/1?caderno=teste
+Content-Type: {{json}}
+
+{ "tipo": "receita", "titulo": "Bolinho assado de talos", "categoria": "entradas", "ingredientes": "2 xícaras de talos\n2 ovos", "preparo": "Misture.\nAsse.", "alergenicos": "Contém ovo.", "publicar": false }
+
+### Excluir (coordenação)
+DELETE {{base}}/equipe/receitas/1?caderno=teste
+
+### Prévia do livro
+GET {{base}}/equipe/livro?caderno=teste
+
+### Textos do livro e abertura no site (coordenação)
+PUT {{base}}/equipe/livro?caderno=teste
+Content-Type: {{json}}
+
+{ "titulo": "Nada se perde", "apresentacao": "Receitas para aproveitar por inteiro.", "agradecimentos": null, "referencias": null, "liberado": true }
+
+### ---------- Avaliação das oficinas ----------
+GET {{base}}/avaliacoes/DEMAVAL2
+
+### Responder: sem nome
+POST {{base}}/avaliacoes/DEMAVAL2
+Content-Type: {{json}}
+
+{ "momento": "depois", "respostas": [1, 2, 0, 2, 0, 1], "preparo": "sim", "comentario": null }
+
+### Resultado da turma
+GET {{base}}/equipe/oficinas/1/avaliacao?caderno=teste
+
+### Apagar respostas (coordenação)
+DELETE {{base}}/equipe/oficinas/1/avaliacao?caderno=teste
+
+### ---------- Arquivos ----------
+# Tipos: entrega, ensaio, lote, oficina, receita, prototipo e, só para a coordenação, ofertante e receptor
+GET {{base}}/equipe/anexos/lote/1?caderno=teste
+
+### Enviar foto ou PDF de até 10 MB
+POST {{base}}/equipe/anexos/lote/1?caderno=teste
+Content-Type: multipart/form-data; boundary=limite
+
+--limite
+Content-Disposition: form-data; name="arquivo"; filename="foto.jpg"
+Content-Type: image/jpeg
+
+< ./foto.jpg
+--limite--
+
+### Abrir
+GET {{base}}/equipe/anexos/1?caderno=teste
+
+### Excluir
+DELETE {{base}}/equipe/anexos/1?caderno=teste
+
+### ---------- Apagar dados pessoais (coordenação) ----------
+DELETE {{base}}/equipe/inscricoes/1/dados?caderno=teste
+
+###
+DELETE {{base}}/equipe/estudantes/1/dados?caderno=teste

@@ -28,7 +28,8 @@ b.Services.AddDbContext<Banco>(o => o.UseSqlite($"Data Source={arquivo}"));
 b.Services.AddHttpContextAccessor();
 b.Services.AddSingleton(TimeProvider.System).AddSingleton<Relogio>().AddSingleton<LimiteTentativas>().AddSingleton<CodigoInicial>();
 b.Services.AddScoped<Contexto>().AddScoped<IAcessoService, AcessoService>().AddScoped<IPublicoService, PublicoService>().AddScoped<IIndicadoresService, IndicadoresService>()
-    .AddScoped<IRedeService, RedeService>().AddScoped<ILaboratorioService, LaboratorioService>().AddScoped<IGestaoService, GestaoService>();
+    .AddScoped<IRedeService, RedeService>().AddScoped<ILaboratorioService, LaboratorioService>().AddScoped<IGestaoService, GestaoService>()
+    .AddScoped<IAvaliacaoService, AvaliacaoService>().AddScoped<IAnexosService, AnexosService>().AddScoped<IReceitasService, ReceitasService>();
 
 b.Services.ConfigureHttpJsonOptions(o =>
 {
@@ -104,6 +105,8 @@ var equipe = api.MapGroup("/equipe").RequireAuthorization("Equipe").AddEndpointF
 equipe.MapRede();
 equipe.MapLaboratorio();
 equipe.MapGestao();
+equipe.MapAnexos();
+equipe.MapReceitas();
 equipe.MapCoordenacao();
 app.MapFallback("/api/{**resto}", () => TypedResults.NotFound());
 app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });

@@ -6,6 +6,7 @@ import { desenhoDe, Horti } from '../desenhos.tsx';
 import { dia, gramas, hoje, kg, lerG, lerNumero, numero, paraCampo, plural, porcento, reais } from '../formato.ts';
 import type { Criado, Ensaio, Familia, Laboratorio, Nivel, Prototipo, Resultado } from '../tipos.ts';
 import { avisar, Confirmar, Enviar, Escolha, Esperar, Linhas, Marcar, Selo, Texto, useForm, Vazio, Voltar, type Tom } from '../ui.tsx';
+import { Anexos } from './Anexos.tsx';
 import { useCoordenacao } from './Moldura.tsx';
 
 const RESULTADO: Record<Resultado, [string, Tom]> = { ajustar: ['Ajustar', 'amarelo'], promissor: ['Promissor', 'verde'], descartado: ['Descartado', 'cinza'] };
@@ -102,10 +103,11 @@ function Ficha({ e, r, loteInicial }: { e: Ensaio | null; r: Laboratorio; loteIn
             {(!f.v.familia || !PEDE_PH.includes(f.v.familia) || f.v.atividadeAgua) && <Texto f={f} nome="atividadeAgua" rotulo="Atividade de água" inputMode="decimal" dica="O limite é 0,60." opcional />}</div></section>
         <section className="cartao pilha"><h2>Como ficou</h2><Escolha f={f} nome="resultado" rotulo="Resultado" classe="tres" opcoes={[{ valor: 'ajustar', titulo: 'Ajustar', texto: 'Repetir com mudanças.' }, { valor: 'promissor', titulo: 'Promissor', texto: 'Pode virar protótipo.' }, { valor: 'descartado', titulo: 'Descartado', texto: 'Não vale seguir.' }]} />
           <Texto f={f} nome="sensorial" rotulo="Cor, cheiro, sabor e textura" area linhas={3} opcional dica="Só com a turma, em aula. Teste com convidados precisa de comitê de ética." /><Texto f={f} nome="ajustes" rotulo="O que mudar na próxima vez" area linhas={3} opcional />
-          <div className="dois"><Texto f={f} nome="alergenicos" rotulo="Alergênicos" opcional /><Texto f={f} nome="fotos" rotulo="Link das fotos" opcional /></div></section>
+          <div className="dois"><Texto f={f} nome="alergenicos" rotulo="Alergênicos" opcional /><Texto f={f} nome="fotos" rotulo="Link de fotos já guardadas" opcional /></div>
+          {e ? <Anexos tipo="ensaio" alvo={e.id} titulo="Fotos do ensaio" /> : <p className="dica">Depois de salvar, você pode anexar fotos.</p>}</section>
         <div className="salvar"><Enviar f={f} classe="grande">Salvar ensaio</Enviar>{e && coord && !e.prototipoId && <button type="button" className="elo perigoso" onClick={() => setExcluir(true)}>Excluir ficha</button>}</div>
       </form>
-      {excluir && e && <Confirmar perigo titulo={`Excluir ${e.codigo}?`} texto={<p>A ficha será apagada e não poderá ser recuperada. O peso usado volta para o saldo do lote.</p>} botao="Excluir ficha" aoFechar={() => setExcluir(false)} acao={async () => { await ir('/equipe/ensaios'); await apagar.mutateAsync(); avisar('Ficha excluída.'); }} />}
+      {excluir && e && <Confirmar perigo titulo={`Excluir ${e.codigo}?`} texto={<p>A ficha e as fotos serão apagadas e não poderão ser recuperadas. O peso usado volta para o saldo do lote.</p>} botao="Excluir ficha" aoFechar={() => setExcluir(false)} acao={async () => { await ir('/equipe/ensaios'); await apagar.mutateAsync(); avisar('Ficha excluída.'); }} />}
     </div>
   );
 }
@@ -158,7 +160,8 @@ function EditarProto({ p, e }: { p: Prototipo; e: Ensaio }) {
         <section className="cartao pilha"><h2>Procedimento</h2><Texto f={f} nome="procedimento" rotulo="Quem faz, o que mede, o que anota e quando descarta" area linhas={6} /><div className="dois"><Texto f={f} nome="limitacoes" rotulo="Limitações" area opcional /><Texto f={f} nome="embalagem" rotulo="Embalagem demonstrativa" area opcional /></div></section>
         <section className="cartao pilha"><h2>Conclusão</h2><Escolha f={f} nome="uso" rotulo="Viabilidade e riscos" classe="dois-cartoes" opcoes={[{ valor: 'educativo', titulo: 'Só educativo', texto: 'Fica na aula e no e-book.' }, { valor: 'podeAvancar', titulo: 'Pode avançar', texto: 'Exige medição dentro do limite e validação técnica.' }]} />
           <div className="dois"><Texto f={f} nome="validacao" rotulo="Validação técnica" dica="Laudo ou parecer." opcional={f.v.uso === 'educativo'} /><Texto f={f} nome="armazenamento" rotulo="Armazenamento e validade" dica="Só com validação técnica." opcional /></div>
-          <Marcar f={f} nome="publicado">Mostrar esta receita no site, em Aprender</Marcar></section>
+          <Marcar f={f} nome="publicado">Mostrar esta receita no site e no livro</Marcar>
+          <Anexos tipo="prototipo" alvo={p.id} titulo="Foto para o livro" dica="A primeira foto aparece no site e no livro. Não use foto de pessoas sem autorização." /></section>
         <div className="salvar"><Enviar f={f} classe="grande">Salvar protótipo</Enviar></div>
       </form></div>
   );

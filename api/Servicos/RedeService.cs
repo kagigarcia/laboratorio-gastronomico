@@ -42,7 +42,7 @@ public sealed class RedeService(Banco db, Contexto quem, Relogio relogio, IIndic
 
     public async Task<IReadOnlyList<OfertaResponse>> OfertasAsync(CancellationToken ct)
     {
-        var ofertas = await db.Ofertas.AsNoTracking().Include(o => o.Ofertante).Include(o => o.Lote).Where(o => o.Simulado == quem.Simulado)
+        var ofertas = await db.Ofertas.AsNoTracking().Include(o => o.Ofertante).Include(o => o.Lotes).Where(o => o.Simulado == quem.Simulado)
             .OrderByDescending(o => o.Id).Take(200).ToListAsync(ct);
         var conhecidos = (await db.Ofertantes.AsNoTracking().Where(o => o.Ativo && o.Simulado == quem.Simulado && o.Contato != null).ToListAsync(ct))
             .GroupBy(o => Regras.ChaveContato(o.Contato!)).ToDictionary(g => g.Key, g => g.First());
@@ -50,7 +50,8 @@ public sealed class RedeService(Banco db, Contexto quem, Relogio relogio, IIndic
         {
             var de = o.Ofertante ?? (o.Contato is null ? null : conhecidos.GetValueOrDefault(Regras.ChaveContato(o.Contato)));
             return new OfertaResponse(o.Id, Protocolo(o.Id), o.Alimento, o.QuantidadeG, o.Condicao, o.RetirarAte, o.RetirarAte < relogio.Agora, o.Local, o.Nome,
-                o.Contato, o.Situacao, o.Motivo, o.CriadaEm, de?.Id, de?.Codigo, de?.AnuenciaEm is not null, o.Lote?.Codigo);
+                o.Contato, o.Situacao, o.Motivo, o.CriadaEm, de?.Id, de?.Codigo, de?.AnuenciaEm is not null,
+                o.Lotes.Count == 0 ? null : string.Join(", ", o.Lotes.OrderBy(l => l.Id).Select(l => l.Codigo)), o.Produtos);
         })];
     }
 
@@ -74,18 +75,28 @@ public sealed class RedeService(Banco db, Contexto quem, Relogio relogio, IIndic
             ?? throw new RegraException("Escolha quem está doando.", campo: "ofertanteId");
         if (!de.Ativo) throw new RegraException("Este ofertante está inativo.", campo: "ofertanteId");
         if (!o.Simulado && de.AnuenciaEm is null) throw new RegraException($"Registre a anuência de {de.Codigo} antes de receber o alimento.", campo: "ofertanteId");
-        var lote = new Lote
+        var em = relogio.AteHoje(r.RecebidoEm, "recebidoEm", "Data do recebimento");
+        Lote Novo(string alimento, int g) => new() { Oferta = o, Ofertante = de, Alimento = alimento, Simulado = o.Simulado, Situacao = SituacaoLote.EmTriagem, RecebidoG = g, RecebidoEm = em };
+        if (o.Produtos.Count > 0 && r.Itens is not { Count: > 0 }) throw new RegraException("Pese cada produto da caixa separado.", campo: "itens");
+        if (r.Itens?.Count > 30) throw new RegraException("São produtos demais para uma caixa.", campo: "itens");
+        // Na caixa, cada produto vira um lote: a triagem e o destino de um não dependem do outro.
+        List<Lote> lotes = r.Itens is { Count: > 0 } itens
+            ? [.. itens.Select((x, n) => Novo(Regras.Texto(x.Alimento, $"itens.{n}.alimento", "Produto", 80), Regras.Peso(x.RecebidoG, $"itens.{n}.recebidoG", x.Alimento ?? "Produto")))]
+            : [Novo(o.Alimento, Regras.Peso(r.RecebidoG, "recebidoG", "Peso recebido"))];
+        if (lotes.GroupBy(l => Regras.ChaveNome(l.Alimento)).FirstOrDefault(g => g.Count() > 1) is { } repetido)
+            throw new RegraException($"{repetido.First().Alimento} aparece duas vezes. Some os pesos em uma linha só.", campo: "itens");
+        foreach (var l in lotes)
         {
-            Oferta = o, Ofertante = de, Alimento = o.Alimento, Simulado = o.Simulado, Situacao = SituacaoLote.EmTriagem,
-            RecebidoG = Regras.Peso(r.RecebidoG, "recebidoG", "Peso recebido"), RecebidoEm = relogio.AteHoje(r.RecebidoEm, "recebidoEm", "Data do recebimento"),
-        };
-        db.Lotes.Add(lote);
+            db.Lotes.Add(l);
+            await db.SaveChangesAsync(ct); // Um de cada vez, para a numeração seguir a ordem da caixa.
+        }
         o.Situacao = SituacaoOferta.Recebida;
         o.Ofertante = de;
         o.ApagarContato(); // O contato passa a existir só no cadastro restrito do ofertante.
         await db.SaveChangesAsync(ct);
-        db.Auditar(quem, relogio, "recebeu lote", lote.Codigo);
-        return new(lote.Id, lote.Codigo);
+        var codigos = string.Join(", ", lotes.Select(l => l.Codigo));
+        db.Auditar(quem, relogio, lotes.Count == 1 ? "recebeu lote" : "recebeu caixa", codigos);
+        return new(lotes[0].Id, codigos);
     }
 
     public async Task RecusarOfertaAsync(int ofertaId, string? motivo, CancellationToken ct)
@@ -369,7 +380,8 @@ public sealed class RedeService(Banco db, Contexto quem, Relogio relogio, IIndic
     public async Task ApagarDadosAsync(int ofertanteId, CancellationToken ct)
     {
         var o = await db.Ofertantes.Where(x => x.Id == ofertanteId).AcharAsync("Ofertante não encontrado.", ct);
-        (o.Nome, o.Contato, o.Local, o.AnuenciaEvidencia, o.Ativo) = ("[dados apagados]", null, null, null, false);
+        (o.Nome, o.Contato, o.Local, o.AnuenciaEvidencia, o.Ativo) = (Regras.DadosApagados, null, null, null, false);
+        await db.ApagarAnexosAsync(TipoAnexo.Ofertante, o.Id, ct);
         foreach (var x in await db.Ofertas.Where(x => x.OfertanteId == o.Id).ToListAsync(ct)) x.ApagarContato();
         db.Auditar(quem, relogio, "apagou dados pessoais", o.Codigo);
     }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -48,6 +49,14 @@ public static partial class Regras
 
     // ---------- Pessoas ----------
 
+    /// <summary>Fica no lugar do nome de quem pediu para apagar os dados.</summary>
+    public const string DadosApagados = "[dados apagados]";
+
+    // Sem letras e números que se confundem quando alguém dita ou copia à mão.
+    private const string Alfabeto = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    /// <summary>Código aleatório para links públicos.</summary>
+    public static string NovoCodigo(int tamanho) => RandomNumberGenerator.GetString(Alfabeto, tamanho);
+
     /// <summary>"  José da SILVA" e "Jose da Silva" são a mesma pessoa nas listas de presença.</summary>
     public static string ChaveNome(string nome)
     {
@@ -71,6 +80,25 @@ public static partial class Regras
     }
 
     public static bool EmailValido(string email) => Email().IsMatch(email);
+
+    // ---------- Caixa com vários produtos ----------
+
+    private const int ProdutosPorCaixa = 15;
+
+    /// <summary>Produtos de uma caixa, sem repetição. Um só produto é uma doação comum e devolve lista vazia.</summary>
+    public static List<string> Caixa(IReadOnlyList<string?>? produtos)
+    {
+        var l = (produtos ?? []).Select(p => Opcional(p, "produtos", "Produtos da caixa", 60)).OfType<string>().DistinctBy(ChaveNome).ToList();
+        if (l.Count > ProdutosPorCaixa) throw new RegraException($"Coloque no máximo {ProdutosPorCaixa} produtos por caixa.", campo: "produtos");
+        return l.Count > 1 ? l : [];
+    }
+
+    /// <summary>"Caixa com banana, tomate e cenoura" ou, se for longa, "Caixa com banana, tomate, cenoura e mais 4".</summary>
+    public static string NomeDaCaixa(IReadOnlyList<string> produtos)
+    {
+        var nomes = produtos.Select(p => p.ToLower(PtBr)).ToList();
+        return nomes.Count <= 4 ? $"Caixa com {string.Join(", ", nomes[..^1])} e {nomes[^1]}" : $"Caixa com {string.Join(", ", nomes[..3])} e mais {nomes.Count - 3}";
+    }
 
     // ---------- Triagem ----------
 
@@ -109,6 +137,28 @@ public static partial class Regras
     {
         if (s.Nivel == NivelSeguranca.NaoServir || (s.Nivel == NivelSeguranca.Atencao && familia != Familia.Molhos))
             throw new RegraException($"Este protótipo só pode ser educativo. {s.Texto}", campo: "uso");
+    }
+
+    // ---------- Arquivos ----------
+
+    public const string Pdf = "application/pdf";
+
+    /// <summary>Reconhece o arquivo pelo conteúdo; o nome e o tipo informados pelo navegador não valem.</summary>
+    public static (string Formato, string Extensao)? FormatoDoArquivo(ReadOnlySpan<byte> b) =>
+        b.StartsWith("%PDF-"u8) ? (Pdf, ".pdf")
+        : b.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) ? ("image/jpeg", ".jpg")
+        : b.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) ? ("image/png", ".png")
+        : b.Length > 12 && b.StartsWith("RIFF"u8) && b[8..12].SequenceEqual("WEBP"u8) ? ("image/webp", ".webp")
+        : null;
+
+    /// <summary>Nome só para mostrar e baixar, com a extensão do conteúdo real.</summary>
+    public static string NomeDeArquivo(string? nome, string extensao)
+    {
+        var ultimo = (nome ?? "").Split('/', '\\')[^1];
+        var ponto = ultimo.LastIndexOf('.');
+        var limpo = string.Concat((ponto > 0 ? ultimo[..ponto] : ultimo).Where(c => !char.IsControl(c) && CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.Format && !"<>:\"|?*".Contains(c))).Trim();
+        if (limpo.Length > 80) limpo = limpo[..80].Trim();
+        return (limpo.Length == 0 ? "arquivo" : limpo) + extensao;
     }
 
     // ---------- Planilha ----------

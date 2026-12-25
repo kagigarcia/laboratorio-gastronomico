@@ -11,13 +11,15 @@ import { LotePagina, Lotes, Ofertas, ParceirosPagina } from './equipe/Alimentos.
 import { EnsaioPagina, Ensaios, FichaTecnica, PrototipoPagina, Prototipos } from './equipe/Cozinha.tsx';
 import { Hoje } from './equipe/Hoje.tsx';
 import { Equipe } from './equipe/Moldura.tsx';
-import { Estudantes, OficinaPagina, Oficinas } from './equipe/Pessoas.tsx';
+import { Estudantes, FolhaAvaliacao, OficinaPagina, Oficinas } from './equipe/Pessoas.tsx';
 import { Cronograma, Indicadores, RelatorioPagina, Relatorios } from './equipe/ProjetoPaginas.tsx';
+import { LivroEquipe, ReceitaPagina, Receitas } from './equipe/Receitas.tsx';
 import { Triagem } from './equipe/Triagem.tsx';
+import { Avaliar } from './publico/Avaliar.tsx';
 import { Doar } from './publico/Doar.tsx';
 import { Inicio } from './publico/Inicio.tsx';
 import { Publico } from './publico/Moldura.tsx';
-import { Acompanhar, Aprender, Configurar, Entrar, NaoEncontrada, Privacidade } from './publico/Paginas.tsx';
+import { Acompanhar, Aprender, Configurar, Entrar, LivroPublico, NaoEncontrada, Privacidade } from './publico/Paginas.tsx';
 import { Receber } from './publico/Receber.tsx';
 import { Avisos } from './ui.tsx';
 
@@ -54,13 +56,15 @@ createRoot(document.getElementById('raiz')!).render(
         <Routes>
           <Route element={<Publico />}>
             <Route index element={<Inicio />} /><Route path="doar" element={<Doar />} /><Route path="receber" element={<Receber />} /><Route path="aprender" element={<Aprender />} />
+            <Route path="livro" element={<LivroPublico />} /><Route path="avaliar/:codigo" element={<Avaliar />} />
             <Route path="acompanhar/:codigo" element={<Acompanhar />} /><Route path="privacidade" element={<Privacidade />} /><Route path="entrar" element={<Entrar />} /><Route path="configurar" element={<Configurar />} />
             <Route path="*" element={<NaoEncontrada />} />
           </Route>
           <Route path="equipe" element={<Equipe />}>
             <Route index element={<Hoje />} /><Route path="ofertas" element={<Ofertas />} /><Route path="lotes" element={<Lotes />} /><Route path="lotes/:id" element={<LotePagina />} /><Route path="lotes/:id/triagem" element={<Triagem />} />
             <Route path="parceiros" element={<ParceirosPagina />} /><Route path="ensaios" element={<Ensaios />} /><Route path="ensaios/:id" element={<EnsaioPagina />} /><Route path="prototipos" element={<Prototipos />} />
-            <Route path="prototipos/:id" element={<PrototipoPagina />} /><Route path="prototipos/:id/ficha" element={<FichaTecnica />} /><Route path="formacao" element={<Oficinas />} /><Route path="formacao/:id" element={<OficinaPagina />} />
+            <Route path="prototipos/:id" element={<PrototipoPagina />} /><Route path="prototipos/:id/ficha" element={<FichaTecnica />} /><Route path="formacao" element={<Oficinas />} /><Route path="formacao/:id" element={<OficinaPagina />} /><Route path="formacao/:id/avaliacao" element={<FolhaAvaliacao />} />
+            <Route path="receitas" element={<Receitas />} /><Route path="receitas/:id" element={<ReceitaPagina />} /><Route path="livro" element={<LivroEquipe />} />
             <Route path="estudantes" element={<Estudantes />} /><Route path="indicadores" element={<Indicadores />} /><Route path="cronograma" element={<Cronograma />} /><Route path="relatorios" element={<Relatorios />} />
             <Route path="relatorios/:id" element={<RelatorioPagina />} /><Route path="ajustes" element={<Ajustes />} /><Route path="*" element={<Navigate to="/equipe" replace />} />
           </Route>

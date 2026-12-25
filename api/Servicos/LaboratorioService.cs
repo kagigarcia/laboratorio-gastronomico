@@ -117,6 +117,7 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
         var e = await Ensaios.Where(x => x.Id == id).AcharAsync("Ensaio não encontrado.", ct);
         if (e.Prototipo is not null) throw new RegraException("Este ensaio originou um protótipo e não pode ser excluído.", 409);
         db.Ensaios.Remove(e);
+        await db.ApagarAnexosAsync(TipoAnexo.Ensaio, e.Id, ct);
         db.Auditar(quem, relogio, "excluiu ficha de ensaio", e.Codigo);
     }
 

@@ -366,7 +366,7 @@ details p { margin-top: .7rem; }
 .indicador .suave { font-size: .93rem; }
 .medidor { height: .6rem; border-radius: 4px; background: #dfe8da; overflow: hidden; }
 .medidor span { display: block; height: 100%; min-width: 0; border-radius: 0 4px 4px 0; background: var(--serie1); }
-.rolar { overflow-x: auto; }
+.rolar { position: relative; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .97rem; }
 th, td { padding: .5rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linha); }
 thead th { font-size: .92rem; color: var(--suave); }
@@ -385,6 +385,64 @@ thead th { font-size: .92rem; color: var(--suave); }
 .folha h1 { margin: .4rem 0; } .folha h2 { font-size: 1.15rem; margin-bottom: .4rem; }
 .etiqueta { display: flex; gap: 1.2rem; padding: 1.2rem; border: 3px solid var(--tinta); border-radius: var(--raio); max-width: 34rem; margin-top: 1rem; }
 .etiqueta .horti { width: 5rem; height: 5rem; } .etiqueta h2 { font-size: 1.6rem; }
+
+/* ---------- Anexos, QR Code e avaliação ---------- */
+.anexos { padding-top: 1rem; border-top: 1px solid var(--linha); }
+.anexos ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; }
+.anexos li { display: flex; align-items: center; gap: .3rem; border: 1px solid var(--linha); border-radius: 12px; background: var(--papel); overflow: hidden; }
+.anexos li a { flex: 1; min-width: 0; display: flex; align-items: center; gap: .7rem; padding: .4rem; color: inherit; }
+.anexos img, .anexos .figura { flex: none; width: 3.4rem; height: 3.4rem; border-radius: 8px; object-fit: cover; }
+.anexos a span:last-child { min-width: 0; } .anexos strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .97rem; } .anexos small { color: var(--suave); }
+.lote > .anexos { grid-column: 1 / -1; }
+.centro { align-items: center; text-align: center; } .centro > .botao { align-self: center; }
+canvas.qr { width: min(100%, 17rem) !important; height: auto !important; aspect-ratio: 1; image-rendering: pixelated; background: #fff; }
+.endereco { overflow-wrap: anywhere; font-weight: 600; }
+.numero-grande { font: 780 2.4rem/1.1 var(--titulo); } .numero-grande small { font: 400 1rem/1.4 inherit; font-family: inherit; color: var(--suave); }
+.topicos { display: grid; gap: .4rem; padding-left: 1.2rem; list-style: disc; } .passo-a-passo { display: grid; gap: .6rem; padding-left: 1.4rem; list-style: decimal; }
+.cartoes.uma-coluna > div { grid-template-columns: minmax(0, 1fr); }
+.correcao { display: grid; gap: 1.2rem; } .correcao li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 1rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--linha); }
+.correcao i { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--tomate); color: #fff; } .correcao .certa i { background: var(--folha); }
+.correcao h2 { font-size: 1.1rem; margin-bottom: .3rem; }
+.chamada li { display: flex; flex-direction: column; } .chamada li > .elo { align-self: flex-start; font-size: .92rem; color: var(--suave); padding-inline: .3rem; }
+.chamada li > label { height: auto; }
+.cartaz { display: grid; justify-items: center; align-content: center; gap: 1.2rem; text-align: center; } .cartaz h1 { font-size: 2.8rem; } .cartaz canvas.qr { width: min(100%, 24rem) !important; }
+.papel ol { display: grid; gap: 1rem; padding-left: 1.4rem; list-style: decimal; } .papel ol ul { display: grid; gap: .25rem; margin-top: .3rem; } .papel li { break-inside: avoid; }
+.quadrado { display: inline-block; width: 1em; height: 1em; margin: 0 .35em 0 0; vertical-align: -.12em; border: 1.5px solid var(--tinta); } p .quadrado:nth-of-type(2) { margin-left: 1.5em; }
+.pauta { border-bottom: 1px solid var(--tinta); height: 1.6rem; max-width: none; }
+
+/* ---------- Caixa com vários produtos ---------- */
+.com-botao { display: flex; align-items: flex-end; gap: .7rem; } .com-botao .campo { flex: 1; min-width: 0; }
+.fichas button svg { width: 1.1rem; height: 1.1rem; margin-left: .35rem; }
+.itens-caixa { display: grid; gap: .7rem; } .itens-caixa li { display: grid; grid-template-columns: minmax(0, 1fr) 7rem 2.75rem; gap: .6rem; align-items: end; }
+.itens-caixa label span { display: block; font-size: .92rem; font-weight: 600; } .itens-caixa input { width: 100%; }
+.produto summary { display: flex; align-items: center; gap: 1rem; } .produto summary .horti { width: 3.2rem; height: 3.2rem; flex: none; } .produto small { display: block; font: 400 1rem/1.45 'Atkinson Hyperlegible Next Variable', sans-serif; color: var(--suave); } .produto .caminho { margin-top: 1.4rem; }
+
+/* ---------- Receitas e livro ---------- */
+.receita img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; } .foto { width: 100%; max-height: 20rem; object-fit: cover; border-radius: var(--raio); }
+.convite { display: flex; align-items: center; gap: 1.1rem; padding: 1.1rem 1.3rem; border-radius: var(--raio); background: var(--banana); color: var(--tinta); text-decoration: none; } .convite:hover { background: #ffdb80; }
+.convite .horti { width: 4rem; height: 4rem; flex: none; } .convite span { flex: 1; } .convite strong { display: block; font: 750 1.4rem/1.2 var(--titulo); } .convite small { font-size: 1rem; }
+.titulo-pagina { font: 780 clamp(1.9rem, 1.4rem + 2vw, 2.7rem)/1.1 var(--titulo); letter-spacing: -.02em; }
+.livro { display: grid; gap: 1.6rem; width: min(100%, 42rem); margin-inline: auto; } .livro > div { display: grid; gap: 1.6rem; }
+.pagina-livro, .prato { padding: clamp(1.4rem, 5vw, 3rem); background: var(--papel); border-radius: 6px; box-shadow: 0 1px 0 var(--linha), 0 14px 30px -22px rgb(23 37 28 / .5); scroll-margin-top: 5rem; }
+.pagina-livro > * + * { margin-top: 1rem; } .pagina-livro > h2 { font-size: 1.9rem; }
+.capa-livro, .abertura, .contracapa { position: relative; overflow: hidden; display: flex; flex-direction: column; aspect-ratio: 148 / 210; padding: 9%; border-radius: 6px; }
+.capa-livro { background: var(--banana); } .capa-livro h1 { margin: 1.1rem 0; font-size: clamp(2.4rem, 9.5vw, 4.5rem); font-weight: 800; line-height: .96; letter-spacing: -.03em; overflow-wrap: break-word; } .capa-livro p { font-size: 1.15rem; font-weight: 600; max-width: 26ch; }
+.capa-livro > div .horti { position: absolute; width: 46%; height: auto; } .capa-livro > div .horti:nth-child(1) { left: -9%; bottom: -3%; rotate: -14deg; } .capa-livro > div .horti:nth-child(2) { left: 24%; bottom: -7%; width: 56%; rotate: 8deg; }
+.capa-livro > div .horti:nth-child(3) { right: -9%; bottom: -5%; width: 42%; } .capa-livro > div .horti:nth-child(4) { right: 4%; bottom: 20%; width: 27%; } .capa-livro > div .horti:nth-child(5) { left: 1%; bottom: 23%; width: 25%; rotate: 18deg; }
+.abertura { justify-content: flex-start; color: #fff; scroll-margin-top: 5rem; } .abertura h2 { margin: .5rem 0 1rem; font-size: clamp(2.2rem, 8.5vw, 4rem); font-weight: 800; line-height: 1; letter-spacing: -.025em; } .abertura p { font-size: 1.15rem; max-width: 26ch; }
+.abertura .horti { position: absolute; width: 82%; height: auto; right: -14%; bottom: -10%; rotate: -8deg; }
+.abertura.verde { background: var(--folha-escura); } .abertura.tomate { background: #a3270f; } .abertura.banana { background: var(--banana); color: var(--tinta); } .abertura.beterraba { background: var(--beterraba); }
+.contracapa { align-items: center; justify-content: center; gap: 1.4rem; text-align: center; background: var(--folha-escura); color: #fff; } .contracapa h2 { font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1.05; } .contracapa canvas.qr { width: min(60%, 15rem) !important; border-radius: 10px; }
+.primeira { font: 600 1.35rem/1.4 var(--titulo); }
+.sumario h3 { margin-top: 1rem; font-size: 1.15rem; } .sumario a { color: inherit; text-decoration: none; } .sumario a:hover { text-decoration: underline; }
+.sumario li a { display: flex; gap: .6rem; align-items: baseline; padding: .22rem 0; border-bottom: 1px solid var(--linha); } .sumario li span { flex: 1; } .sumario b { font: 750 1.05rem/1 var(--titulo); color: var(--tomate); }
+.prato > header { display: flex; gap: 1.2rem; align-items: center; justify-content: space-between; margin-bottom: 1.4rem; } .prato > header > div { flex: 1; min-width: 0; }
+.prato > header:has(img) { flex-direction: column-reverse; align-items: stretch; } .prato > header img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; } .prato > header .horti { width: 6.5rem; height: 6.5rem; flex: none; }
+.num-receita { color: #a3270f; font: 700 1rem/1.3 var(--titulo); } .prato h3 { margin: .15rem 0 .35rem; font-size: clamp(1.6rem, 5vw, 2.2rem); font-weight: 780; line-height: 1.05; letter-spacing: -.015em; } .prato h4 { margin: 0 0 .6rem; font: 700 1.1rem/1.2 var(--titulo); }
+.prato .corpo { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 1.5rem; } .prato aside { padding: 1rem; border-radius: 10px; background: var(--banana-clara); align-self: start; } .prato aside li + li { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid #ecd48c; }
+.prato .corpo ol { counter-reset: passo; display: grid; gap: .8rem; } .prato .corpo ol li { counter-increment: passo; display: grid; grid-template-columns: 1.7rem minmax(0, 1fr); } .prato .corpo ol li::before { content: counter(passo); font: 800 1.25rem/1.25 var(--titulo); color: var(--folha); }
+.prato dl { display: grid; gap: .5rem; margin-top: 1.4rem; padding-top: 1rem; border-top: 3px solid var(--tinta); } .prato dl:empty { display: none; } .prato dl > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .8rem; } .prato dd { font-weight: 400; }
+.dicas article { display: flex; gap: 1.1rem; align-items: flex-start; } .dicas .horti { width: 4rem; height: 4rem; flex: none; } .dicas h3, .familias h3 { margin-bottom: .25rem; font-size: 1.25rem; }
 
 /* ---------- Telas menores ---------- */
 @media (max-width: 68em) { .hoje, .lote { grid-template-columns: minmax(0, 1fr); } }
@@ -430,6 +488,7 @@ thead th { font-size: .92rem; color: var(--suave); }
   .sim-nao button { min-height: 7.5rem; font-size: 1.9rem; }
   .janela { width: 100vw; max-width: none; margin: auto 0 0; border-radius: 20px 20px 0 0; }
   .etiqueta { flex-direction: column; }
+  .prato .corpo { grid-template-columns: minmax(0, 1fr); } .prato dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; } .prato > header .horti { width: 5rem; height: 5rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 @media print {
@@ -439,4 +498,16 @@ thead th { font-size: .92rem; color: var(--suave); }
   .rastro { margin-bottom: 1.5rem; }
   .folha { border: 0; padding: 0; max-width: none; } .rolar { overflow: visible; } tr, .etiqueta { break-inside: avoid; } h2 { break-after: avoid; }
   * { print-color-adjust: exact; }
+  .cartaz { min-height: 24cm; break-after: page; }
+  /* O livro sai em A5. Todas as folhas têm a mesma largura útil: com larguras diferentes, o navegador encolhe o livro inteiro. */
+  main:has(.livro), .pilha:has(> .livro), .pagina:has(.livro), .mesa:has(.livro), .livro, .livro > div { display: block; width: auto; padding: 0; margin: 0; }
+  .livro { page: livro; font-size: 10.4pt; line-height: 1.42; }
+  .capa-livro, .abertura, .contracapa { page: cheia; width: auto; height: 209.8mm; aspect-ratio: auto; padding: 15mm 13mm; border-radius: 0; break-before: page; break-after: page; }
+  .capa-livro { break-before: auto; } .contracapa { break-after: auto; } .capa-livro h1 { font-size: 40pt; } .abertura h2 { font-size: 36pt; } .contracapa h2 { font-size: 25pt; } .capa-livro p, .abertura p { font-size: 12pt; }
+  .pagina-livro, .prato { padding: 0 13mm; box-shadow: none; border-radius: 0; background: none; break-before: page; } .pagina-livro > h2 { font-size: 20pt; }
+  .prato .corpo { grid-template-columns: 38mm minmax(0, 1fr); gap: 6mm; } .prato aside { padding: 3.5mm; } .prato h3 { font-size: 20pt; } .prato > header .horti { width: 36mm; height: 36mm; } .prato > header img { height: 62mm; } .prato dl > div { grid-template-columns: 28mm minmax(0, 1fr); }
+  .prato li, .prato dl > div, .dicas article, .familias article, .livro .perguntas li, .sumario > div { break-inside: avoid; } .livro h3, .livro h4 { break-after: avoid; }
+  .livro .perguntas li::before { font-size: 22pt; } .livro .perguntas li { grid-template-columns: 11mm 1fr; }
 }
+@page livro { size: 148mm 210mm; margin: 14mm 0 17mm; @bottom-center { content: counter(page); font: 700 9pt 'Bricolage Grotesque Variable', sans-serif; color: #4d5d52; } }
+@page cheia { size: 148mm 210mm; margin: 0; }

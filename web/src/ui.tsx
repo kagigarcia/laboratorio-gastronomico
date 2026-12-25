@@ -2,7 +2,7 @@ import { Check, ChevronLeft, CircleAlert, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ErroApi } from './api.ts';
-import { dia, instante, isoDia, opcoesPrazo, paraDataHora, quando } from './formato.ts';
+import { dia, instante, isoDia, opcoesPrazo, paraDataHora } from './formato.ts';
 import type { EstadoEtapa, Etapa } from './tipos.ts';
 
 // ---------- Avisos rápidos ----------
@@ -166,6 +166,8 @@ export function Prazo<T extends object>({ f, nome, rotulo }: { f: Form<T>; nome:
 
 /** Erro geral, que não pertence a um campo visível. */
 export const ErroGeral = <T extends object>({ f }: { f: Form<T> }) => f.erro && (!f.erro.campo || !(f.erro.campo in f.v)) ? <p className="faixa tomate" role="alert"><CircleAlert aria-hidden="true" /> {f.erro.texto}</p> : null;
+/** Erro de uma lista de itens, que não tem um campo só para mostrar a mensagem. */
+export const ErroCampo = <T extends object>({ f, nome }: { f: Form<T>; nome: string }) => f.erro?.campo === nome ? <p className="erro" role="alert"><CircleAlert aria-hidden="true" /> {f.erro.texto}</p> : null;
 export const Enviar = <T extends object>({ f, children, classe = '' }: { f: Form<T>; children: ReactNode; classe?: string }) =>
   <><ErroGeral f={f} /><button type="submit" className={`botao ${classe}`} disabled={f.enviando}>{f.enviando ? 'Salvando…' : children}</button></>;
 
@@ -230,7 +232,7 @@ export function Caminho({ etapas }: { etapas: Etapa[] }) {
       {etapas.map((e) => (
         <li key={e.titulo} className={e.estado} aria-current={e.estado === 'atual' ? 'step' : undefined}>
           <i aria-hidden="true">{e.estado === 'feita' ? <Check /> : e.estado === 'interrompida' ? <X /> : null}</i>
-          <div><h3>{e.titulo}<span className="so-leitor"> ({ESTADO[e.estado]})</span></h3><p>{e.texto}</p>{e.em && <time dateTime={e.em}>{isoDia(new Date(e.em)) === isoDia(new Date()) ? quando(e.em) : dia(e.em)}</time>}</div>
+          <div><h3>{e.titulo}<span className="so-leitor"> ({ESTADO[e.estado]})</span></h3><p>{e.texto}</p>{e.em && <time dateTime={e.em}>{isoDia(new Date(e.em)) === isoDia(new Date()) ? 'hoje' : dia(e.em)}</time>}</div>
         </li>
       ))}
     </ol>

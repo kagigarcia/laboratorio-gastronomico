@@ -14,6 +14,7 @@ internal sealed class ErrosHandler(ILogger<ErrosHandler> log) : IExceptionHandle
         var (status, texto, campo) = erro switch
         {
             RegraException r => (r.Status, r.Message, r.Campo),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "O envio é grande demais. O limite por arquivo é 10 MB.", null),
             BadHttpRequestException b => (b.StatusCode, "Os dados enviados não puderam ser lidos. Confira os campos e tente de novo.", null),
             DbUpdateException => (StatusCodes.Status409Conflict, "O registro não foi salvo porque os dados não fecham. Atualize a página e tente de novo.", null),
             _ => (StatusCodes.Status500InternalServerError, "Erro interno. Tente de novo em instantes.", null),

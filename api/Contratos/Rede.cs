@@ -5,7 +5,8 @@ namespace RedeSolidaria.Contratos;
 /// <summary>Oferta vista pela equipe. O contato só existe enquanto a oferta não foi tratada.</summary>
 public sealed record OfertaResponse(
     int Id, string Protocolo, string Alimento, int QuantidadeG, Condicao Condicao, DateTimeOffset RetirarAte, bool Vencida, string? Local, string? Nome,
-    string? Contato, SituacaoOferta Situacao, string? Motivo, DateTimeOffset CriadaEm, int? OfertanteId, string? OfertanteCodigo, bool OfertanteComAnuencia, string? LoteCodigo);
+    string? Contato, SituacaoOferta Situacao, string? Motivo, DateTimeOffset CriadaEm, int? OfertanteId, string? OfertanteCodigo, bool OfertanteComAnuencia, string? LoteCodigo,
+    IReadOnlyList<string> Produtos);
 
 /// <summary>Pesagem na chegada do alimento.</summary>
 public sealed record ReceberOfertaRequest
@@ -13,7 +14,12 @@ public sealed record ReceberOfertaRequest
     public int? OfertanteId { get; init; }
     public int? RecebidoG { get; init; }
     public DateOnly? RecebidoEm { get; init; }
+    /// <summary>Caixa com vários produtos: um peso para cada um. Substitui RecebidoG.</summary>
+    public IReadOnlyList<ProdutoRecebidoRequest>? Itens { get; init; }
 }
+
+/// <summary>Um produto da caixa, pesado separado.</summary>
+public sealed record ProdutoRecebidoRequest(string? Alimento, int? RecebidoG);
 
 /// <summary>Motivo escrito pela equipe.</summary>
 public sealed record MotivoRequest(string? Motivo);

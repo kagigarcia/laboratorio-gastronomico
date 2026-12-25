@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using RedeSolidaria.Dados;
 using RedeSolidaria.Dominio;
 using RedeSolidaria.Servicos;
@@ -81,7 +82,9 @@ internal static class Demonstracao
         await Receber("Chuchu", 10_000, Condicao.Excedente, of[1], -2, l => { Doar(l, 1); (l.Situacao, l.Receptor) = (SituacaoLote.Reservado, rc[0]); });
         await Receber("Mamão", 15_000, Condicao.ForaPadrao, of[2], 0);
 
-        var novas = new[] { Ofertar("Repolho", 7_500, Condicao.Excedente, 0, null), Ofertar("Inhame", 11_000, Condicao.ForaPadrao, 0, null) };
+        string[] caixa = ["Abobrinha", "Pepino", "Pimentão"];
+        var novas = new[] { Ofertar("Repolho", 7_500, Condicao.Excedente, 0, null), Ofertar("Inhame", 11_000, Condicao.ForaPadrao, 0, null), Ofertar(Regras.NomeDaCaixa(caixa), 12_000, Condicao.Excedente, 0, null) };
+        (novas[2].Nome, novas[2].Contato, novas[2].Local, novas[2].Produtos) = (of[1].Nome, of[1].Contato, of[1].Local, [.. caixa]);
         (novas[0].Nome, novas[0].Contato, novas[0].Local) = (of[0].Nome, of[0].Contato, of[0].Local);
         (novas[1].Nome, novas[1].Contato, novas[1].Local) = ("Pessoa Exemplo", "(27) 90000-0009", "Bairro de exemplo");
         foreach (var o in novas) (o.CriadaEm, o.ConsentimentoEm) = (agora, agora);
@@ -114,14 +117,51 @@ internal static class Demonstracao
 
         Inscricao Pessoa(string nome, bool presente = false) => new() { Nome = nome, ChaveNome = Regras.ChaveNome(nome), ConsentimentoEm = agora, Presente = presente };
         db.AddRange(
-            new Oficina { Titulo = "Aproveitamento integral de hortaliças", Descricao = "Talos, cascas e folhas em preparos do dia a dia.", Data = Hora(-5, 14), Local = Projeto.Instituicao, Vagas = 15, Situacao = SituacaoOficina.Realizada, Simulado = true,
+            new Oficina { AvaliacaoCodigo = "DEMAVAL2", Titulo = "Aproveitamento integral de hortaliças", Descricao = "Talos, cascas e folhas em preparos do dia a dia.", Data = Hora(-5, 14), Local = Projeto.Instituicao, Vagas = 15, Situacao = SituacaoOficina.Realizada, Simulado = true,
                 Inscricoes = [Pessoa("Ana Exemplo", true), Pessoa("Bruno Exemplo", true), Pessoa("Carla Exemplo", true), Pessoa("Davi Exemplo")] },
-            new Oficina { Titulo = "Secagem de frutas fora do padrão", Descricao = "Higienização, corte e desidratação de frutas maduras ou tortinhas.", Data = Hora(20, 14), Local = Projeto.Instituicao, Vagas = 20, Situacao = SituacaoOficina.Aberta, Simulado = true,
+            new Oficina { AvaliacaoCodigo = "DEMAVAL3", Titulo = "Secagem de frutas fora do padrão", Descricao = "Higienização, corte e desidratação de frutas maduras ou tortinhas.", Data = Hora(20, 14), Local = Projeto.Instituicao, Vagas = 20, Situacao = SituacaoOficina.Aberta, Simulado = true,
                 Inscricoes = [Pessoa("Ana Exemplo"), Pessoa("Elisa Exemplo")] });
 
         Estudante[] turma = [.. "ABC".Select((c, i) => new Estudante { Nome = $"Estudante Exemplo {c}", Turma = "Gastronomia", Autorizacao = "Autorização de exemplo", Bolsista = i == 0, NotaAntes = 5 + i, NotaDepois = 8, Simulado = true })];
         db.Add(new Atividade { Data = Dia(-7), Descricao = "Ensaio de farinha de banana-da-terra", Supervisao = "Professora de exemplo", Estudantes = [.. turma] });
         db.Add(new EntregaRegistro { Id = "diagnostico", Situacao = SituacaoEntrega.Andamento, Observacao = "Exemplo de entrega em andamento." });
+        Receita Escrever(string titulo, CategoriaReceita? categoria, string alimento, string preparo, string aproveita, string? ingredientes = null, int? porcoes = null, int? minutos = null,
+            string? alergenicos = null, string? guardar = null, SituacaoReceita situacao = SituacaoReceita.Publicada) => new()
+        {
+            Tipo = ingredientes is null ? TipoReceita.Dica : TipoReceita.Receita, Titulo = titulo, Categoria = categoria, Alimento = alimento, Preparo = preparo, Aproveita = aproveita, Ingredientes = ingredientes,
+            Porcoes = porcoes, Minutos = minutos, Alergenicos = alergenicos, Guardar = guardar, Autor = "Equipe de exemplo", Situacao = situacao, PeloSite = situacao == SituacaoReceita.Enviada, Simulado = true, CriadaEm = agora,
+        };
+        const string geladeira = "Na geladeira, em pote fechado. Consuma em até 2 dias.";
+        db.AddRange(
+            Escrever("Bolinho assado de talos", CategoriaReceita.Entradas, "Folhas e talos", "Higienize os talos e pique bem fino.\nRefogue a cebola no óleo, junte os talos e deixe amaciar.\nEspere amornar e misture os ovos, a farinha e o sal.\nFaça bolinhas e asse a 200 °C por 25 minutos, até dourar.",
+                "Talos de couve, espinafre ou beterraba", "2 xícaras de talos picados\n1 cebola pequena\n2 ovos\n1 xícara de farinha de trigo\n1 colher (sopa) de óleo\n1 colher (chá) de sal", 6, 45, "Contém ovo e trigo.", geladeira),
+            Escrever("Moqueca de banana-da-terra", CategoriaReceita.Principais, "Banana-da-terra", "Descasque as bananas e corte em rodelas grossas.\nEm uma panela de barro, aqueça o azeite com o urucum e refogue a cebola e o alho.\nFaça camadas de tomate, cebola e banana.\nTampe e cozinhe em fogo baixo por 20 minutos, sem mexer.\nFinalize com coentro e sirva quente.",
+                "Banana-da-terra bem madura e tomate manchado", "4 bananas-da-terra maduras\n4 tomates maduros em rodelas\n2 cebolas em rodelas\n2 dentes de alho\n3 colheres (sopa) de azeite\n1 colher (chá) de urucum\nCoentro e sal a gosto", 4, 40, "Nenhum dos principais. Confira os rótulos.", geladeira),
+            Escrever("Arroz com folhas de cenoura", CategoriaReceita.Acompanhamentos, "Cenoura", "Higienize as folhas e pique fino.\nRefogue o alho no óleo e junte a cenoura ralada.\nAcrescente o arroz, a água e o sal.\nQuando a água quase secar, misture as folhas, desligue e tampe por 5 minutos.",
+                "Folhas e cenouras tortas", "1 xícara de arroz\n1 cenoura ralada\n1/2 xícara de folhas de cenoura\n2 dentes de alho\n1 colher (sopa) de óleo\n2 xícaras de água\nSal a gosto", 4, 30, "Nenhum dos principais. Confira os rótulos.", geladeira),
+            Escrever("Pão de abóbora", CategoriaReceita.Paes, "Abóbora", "Cozinhe a abóbora, amasse e deixe amornar.\nMisture o fermento, o açúcar e a abóbora.\nJunte o ovo, o óleo, o sal e a farinha aos poucos, até desgrudar das mãos.\nDeixe crescer até dobrar de tamanho.\nModele, espere mais 30 minutos e asse a 180 °C por 35 minutos.",
+                "Abóbora com casca marcada", "1 xícara de abóbora cozida\n10 g de fermento biológico seco\n2 colheres (sopa) de açúcar\n1 ovo\n3 colheres (sopa) de óleo\n1 colher (chá) de sal\n4 xícaras de farinha de trigo", 12, 150, "Contém ovo e trigo.", "Em saco fechado, por até 2 dias, ou congelado em fatias."),
+            Escrever("Molho rústico de tomate maduro", CategoriaReceita.Molhos, "Tomate", "Higienize os tomates e corte em pedaços, com pele e sementes.\nRefogue a cebola e o alho no azeite.\nJunte os tomates e o sal e cozinhe por 30 minutos em fogo baixo.\nBata se quiser liso e finalize com manjericão.",
+                "Tomate muito maduro, com pele e sementes", "1 kg de tomate maduro\n1 cebola\n3 dentes de alho\n3 colheres (sopa) de azeite\n1 colher (chá) de sal\nManjericão a gosto", 8, 45, "Nenhum dos principais. Confira os rótulos.", "Na geladeira por até 2 dias ou no congelador. Não guarde em vidro fora da geladeira."),
+            Escrever("Bolo de banana com casca", CategoriaReceita.Doces, "Banana", "Lave bem as bananas em água corrente e higienize as cascas.\nBata no liquidificador as bananas com casca, os ovos e o óleo.\nMisture o açúcar, a farinha e, por último, o fermento.\nAsse a 180 °C por 40 minutos, até o palito sair limpo.",
+                "Banana bem madura, com a casca", "3 bananas maduras com casca\n3 ovos\n1/2 xícara de óleo\n1 e 1/2 xícara de açúcar\n2 xícaras de farinha de trigo\n1 colher (sopa) de fermento químico", 12, 60, "Contém ovo e trigo.", "Coberto, por até 2 dias."),
+            Escrever("Suco de casca de abacaxi", CategoriaReceita.Bebidas, "Abacaxi", "Escove a casca em água corrente e higienize.\nFerva as cascas na água por 15 minutos.\nEspere esfriar, coe e leve à geladeira.\nSirva gelado, com hortelã.",
+                "Casca de abacaxi", "Casca de 1 abacaxi\n1 litro e meio de água\nHortelã a gosto", 6, 25, "Nenhum dos principais. Confira os rótulos.", "Na geladeira, em jarra tampada. Consuma no mesmo dia."),
+            Escrever("Banana madura vai para o congelador", null, "Banana", "Descasque, corte em rodelas e congele em uma camada só. Depois junte tudo em um pote. Batida ainda congelada, vira um creme parecido com sorvete.", "Banana que amadureceu toda de uma vez"),
+            Escrever("Caldo de aparas", null, "Cenoura", "Guarde no congelador pontas de cenoura, talos e cascas de cebola, sempre limpos e sem partes estragadas. Quando encher um pote, ferva com água por 40 minutos e coe.", "Pontas, talos e cascas limpas"),
+            Escrever("Folhas que duram mais", null, "Folhas", "Seque bem as folhas depois de higienizar e guarde em pote com papel-toalha. A umidade é o que faz a folha estragar primeiro.", "Alface, couve e rúcula"),
+            Escrever("Farofa de casca de banana", CategoriaReceita.Acompanhamentos, "Banana", "Higienize as cascas e pique bem fino.\nRefogue com cebola até secar a água.\nJunte a farinha de mandioca e mexa até ficar crocante.", "Casca de banana", "Cascas de 4 bananas\n1 cebola\n2 colheres (sopa) de óleo\n2 xícaras de farinha de mandioca\nSal a gosto", 6, 25,
+                situacao: SituacaoReceita.Enviada));
+        await db.GravarAjusteAsync(ReceitasService.ChaveLiberado, "sim", ct);
+        await db.SaveChangesAsync(ct);
+
+        // Turma de exemplo: menos acertos antes, mais acertos depois.
+        var oficina = await db.Oficinas.SingleAsync(o => o.AvaliacaoCodigo == "DEMAVAL2", ct);
+        string[] p = [.. Questionario.Perguntas.Select(x => x.Id)];
+        db.AddRange(
+            new Avaliacao { OficinaId = oficina.Id, Momento = Momento.Antes, Certas = [p[2], p[5]], Preparo = Preparo.AindaNao }, new Avaliacao { OficinaId = oficina.Id, Momento = Momento.Antes, Certas = [p[0], p[2], p[3]], Preparo = Preparo.EmParte },
+            new Avaliacao { OficinaId = oficina.Id, Momento = Momento.Antes, Certas = [p[2], p[3], p[5]], Preparo = Preparo.EmParte }, new Avaliacao { OficinaId = oficina.Id, Momento = Momento.Depois, Certas = [.. p[..5]], Preparo = Preparo.Sim, Comentario = "Mais tempo para a parte prática." },
+            new Avaliacao { OficinaId = oficina.Id, Momento = Momento.Depois, Certas = [.. p], Preparo = Preparo.Sim }, new Avaliacao { OficinaId = oficina.Id, Momento = Momento.Depois, Certas = [p[0], p[1], p[2], p[3], p[5]], Preparo = Preparo.EmParte });
         await db.SaveChangesAsync(ct);
     }
 }

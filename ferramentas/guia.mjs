@@ -3,6 +3,7 @@
 // Usa o Edge ou o Chrome já instalado. Outro caminho: variável NAVEGADOR.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,11 +15,11 @@ const navegador = [process.env.NAVEGADOR, 'C:/Program Files (x86)/Microsoft/Edge
 if (!navegador) throw new Error('Edge ou Chrome não encontrado. Informe o caminho na variável NAVEGADOR.');
 
 const temp = mkdtempSync(join(tmpdir(), 'guia-'));
-const porta = 5000 + Math.floor(Math.random() * 60) + 100;
+const porta = await new Promise((ok) => { const s = createServer().listen(0, 'localhost', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const base = `http://localhost:${porta}`;
 const servidor = spawn('dotnet', [join(raiz, 'api/bin/Debug/net10.0/RedeSolidaria.dll'), 'demo', '--urls', base, '--PastaDados', temp], { cwd: join(raiz, 'api'), stdio: ['ignore', 'pipe', 'inherit'] });
 const proc = spawn(navegador, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(temp, 'perfil')}`, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-const limite = setTimeout(() => { console.error('Tempo esgotado.'); proc.kill(); servidor.kill(); process.exit(1); }, 55_000);
+const limite = setTimeout(() => { console.error('Tempo esgotado.'); proc.kill(); servidor.kill(); process.exit(1); }, 120_000);
 const esperar = (saida, re) => new Promise((ok, falha) => { let t = ''; saida.on('data', (d) => { t += d; const m = re.exec(t); if (m) ok(m); }); saida.on('close', () => falha(new Error('O programa fechou antes da hora.'))); });
 
 try {

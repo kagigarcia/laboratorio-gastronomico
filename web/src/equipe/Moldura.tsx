@@ -8,7 +8,7 @@ import { Esperar } from '../ui.tsx';
 const AREAS = [
   { para: '/equipe', nome: 'Hoje', Icone: Sun, abas: [] },
   { para: '/equipe/ofertas', nome: 'Alimentos', Icone: ShoppingBasket, abas: [['/equipe/ofertas', 'Ofertas'], ['/equipe/lotes', 'Lotes'], ['/equipe/parceiros', 'Parceiros']] },
-  { para: '/equipe/ensaios', nome: 'Cozinha', Icone: CookingPot, abas: [['/equipe/ensaios', 'Ensaios'], ['/equipe/prototipos', 'Protótipos']] },
+  { para: '/equipe/ensaios', nome: 'Cozinha', Icone: CookingPot, abas: [['/equipe/ensaios', 'Ensaios'], ['/equipe/prototipos', 'Protótipos'], ['/equipe/receitas', 'Receitas'], ['/equipe/livro', 'Livro']] },
   { para: '/equipe/formacao', nome: 'Pessoas', Icone: Users, abas: [['/equipe/formacao', 'Oficinas'], ['/equipe/estudantes', 'Estudantes']] },
   { para: '/equipe/indicadores', nome: 'Projeto', Icone: Target, abas: [['/equipe/indicadores', 'Indicadores'], ['/equipe/cronograma', 'Cronograma'], ['/equipe/relatorios', 'Relatórios']] },
 ] as const;

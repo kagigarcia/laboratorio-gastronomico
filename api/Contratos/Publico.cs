@@ -6,7 +6,8 @@ namespace RedeSolidaria.Contratos;
 public sealed record SiteResponse(
     ProjetoResponse Projeto, Modo Modo, string? Contato, bool PrecisaConfigurar, SessaoResponse? Usuario,
     PainelPublicoResponse? Painel, IReadOnlyList<OficinaPublicaResponse> Oficinas,
-    IReadOnlyList<FichaPublicaResponse> Fichas, IReadOnlyList<MaterialResponse> Materiais);
+    IReadOnlyList<FichaPublicaResponse> Fichas, IReadOnlyList<MaterialResponse> Materiais,
+    IReadOnlyList<ReceitaPublicaResponse> Receitas, bool LivroLiberado);
 
 /// <summary>Textos e números fixos da proposta.</summary>
 public sealed record ProjetoResponse(
@@ -32,7 +33,9 @@ public sealed record MaterialResponse(string Titulo, string Link);
 /// <summary>Oferta de alimento feita por quem doa.</summary>
 public sealed record CriarOfertaRequest
 {
+    /// <summary>Um alimento só. Em caixa com vários, use Produtos.</summary>
     public string? Alimento { get; init; }
+    public IReadOnlyList<string?>? Produtos { get; init; }
     public int? QuantidadeG { get; init; }
     public Condicao? Condicao { get; init; }
     public DateTimeOffset? RetirarAte { get; init; }
@@ -47,7 +50,11 @@ public sealed record OfertaCriadaResponse(string Protocolo, string Acompanhament
 
 /// <summary>Caminho do alimento visto por quem doou. Não mostra pessoas nem instituições.</summary>
 public sealed record AcompanhamentoResponse(
-    string Protocolo, string Alimento, int QuantidadeG, bool Simulado, bool Encerrado, string Resumo, IReadOnlyList<EtapaResponse> Etapas);
+    string Protocolo, string Alimento, int QuantidadeG, bool Simulado, bool Encerrado, string Resumo, IReadOnlyList<EtapaResponse> Etapas,
+    IReadOnlyList<ProdutoAcompanhadoResponse> Caixa);
+
+/// <summary>Caminho de um produto da caixa. Vazio quando a doação é de um alimento só.</summary>
+public sealed record ProdutoAcompanhadoResponse(string Alimento, int RecebidoG, bool Encerrado, string Resumo, IReadOnlyList<EtapaResponse> Etapas);
 
 /// <summary>Uma etapa do caminho do alimento.</summary>
 public sealed record EtapaResponse(string Titulo, string Texto, EstadoEtapa Estado, DateTimeOffset? Em);

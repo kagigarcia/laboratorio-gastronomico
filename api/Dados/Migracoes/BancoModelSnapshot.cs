@@ -46,6 +46,51 @@ namespace RedeSolidaria.Dados.Migracoes
                     b.ToTable("Ajustes");
                 });
 
+            modelBuilder.Entity("RedeSolidaria.Dados.Anexo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Alvo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<long>("EnviadoEm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("EnviadoPorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Formato")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Tamanho")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnviadoPorId");
+
+                    b.HasIndex("Tipo", "Alvo");
+
+                    b.ToTable("Anexos");
+                });
+
             modelBuilder.Entity("RedeSolidaria.Dados.Atividade", b =>
                 {
                     b.Property<int>("Id")
@@ -66,6 +111,39 @@ namespace RedeSolidaria.Dados.Migracoes
                     b.HasKey("Id");
 
                     b.ToTable("Atividades");
+                });
+
+            modelBuilder.Entity("RedeSolidaria.Dados.Avaliacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("Certas")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Comentario")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Momento")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OficinaId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Preparo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OficinaId");
+
+                    b.ToTable("Avaliacoes");
                 });
 
             modelBuilder.Entity("RedeSolidaria.Dados.Ensaio", b =>
@@ -347,8 +425,7 @@ namespace RedeSolidaria.Dados.Migracoes
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OfertaId")
-                        .IsUnique();
+                    b.HasIndex("OfertaId");
 
                     b.HasIndex("OfertanteId");
 
@@ -405,6 +482,10 @@ namespace RedeSolidaria.Dados.Migracoes
 
                     b.Property<int?>("OfertanteId")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("Produtos")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("QuantidadeG")
                         .HasColumnType("INTEGER");
@@ -471,6 +552,10 @@ namespace RedeSolidaria.Dados.Migracoes
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AvaliacaoCodigo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("Data")
                         .HasColumnType("INTEGER");
 
@@ -496,6 +581,9 @@ namespace RedeSolidaria.Dados.Migracoes
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvaliacaoCodigo")
+                        .IsUnique();
 
                     b.ToTable("Oficinas");
                 });
@@ -605,6 +693,72 @@ namespace RedeSolidaria.Dados.Migracoes
                         .IsUnique();
 
                     b.ToTable("Publicacoes");
+                });
+
+            modelBuilder.Entity("RedeSolidaria.Dados.Receita", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Alergenicos")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Alimento")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Aproveita")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Autor")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CriadaEm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Guardar")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Ingredientes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Minutos")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("PeloSite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Porcoes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Preparo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Simulado")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Receitas");
                 });
 
             modelBuilder.Entity("RedeSolidaria.Dados.Receptor", b =>
@@ -762,6 +916,26 @@ namespace RedeSolidaria.Dados.Migracoes
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RedeSolidaria.Dados.Anexo", b =>
+                {
+                    b.HasOne("RedeSolidaria.Dados.Usuario", "EnviadoPor")
+                        .WithMany()
+                        .HasForeignKey("EnviadoPorId");
+
+                    b.Navigation("EnviadoPor");
+                });
+
+            modelBuilder.Entity("RedeSolidaria.Dados.Avaliacao", b =>
+                {
+                    b.HasOne("RedeSolidaria.Dados.Oficina", "Oficina")
+                        .WithMany()
+                        .HasForeignKey("OficinaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Oficina");
+                });
+
             modelBuilder.Entity("RedeSolidaria.Dados.Ingrediente", b =>
                 {
                     b.HasOne("RedeSolidaria.Dados.Ensaio", "Ensaio")
@@ -792,8 +966,8 @@ namespace RedeSolidaria.Dados.Migracoes
             modelBuilder.Entity("RedeSolidaria.Dados.Lote", b =>
                 {
                     b.HasOne("RedeSolidaria.Dados.Oferta", "Oferta")
-                        .WithOne("Lote")
-                        .HasForeignKey("RedeSolidaria.Dados.Lote", "OfertaId")
+                        .WithMany("Lotes")
+                        .HasForeignKey("OfertaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -872,7 +1046,7 @@ namespace RedeSolidaria.Dados.Migracoes
 
             modelBuilder.Entity("RedeSolidaria.Dados.Oferta", b =>
                 {
-                    b.Navigation("Lote");
+                    b.Navigation("Lotes");
                 });
 
             modelBuilder.Entity("RedeSolidaria.Dados.Oficina", b =>
