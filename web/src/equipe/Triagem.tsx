@@ -20,6 +20,8 @@ function Guia({ l, criterios, ponto, aoTerminar }: { l: Lote; criterios: Criteri
   const ir = useNavigate();
   const [passo, setPasso] = useState<'separar' | 'perguntas' | 'destino' | 'tudo-fora'>('separar');
   const [respostas, setRespostas] = useState<string[]>([]);
+  // O “Não” escreve um motivo por cima. Se foi engano, “Voltar” devolve o que a pessoa tinha escrito.
+  const [motivoAntes, setMotivoAntes] = useState('');
   const f = useForm({ recusado: '0', motivoRecusa: '', destinoRecusa: 'Compostagem', destino: '' as Destino | '', pontoRetirada: ponto, retirarAte: '' });
   const salvar = useAcao((c: object) => equipe<Lote>('POST', `/lotes/${l.id}/triagem`, c));
   const recusadoG = (() => { try { return lerKg(f.v.recusado, 'recusado', 'Peso separado') ?? 0; } catch { return 0; } })();
@@ -70,7 +72,7 @@ function Guia({ l, criterios, ponto, aoTerminar }: { l: Lote; criterios: Criteri
           <h1>{pergunta.pergunta}</h1>
           <div className="sim-nao">
             <button className="sim" onClick={() => { const r = [...respostas, pergunta.id]; setRespostas(r); if (r.length === criterios.length) setPasso('destino'); }}><Check aria-hidden="true" /> Sim</button>
-            <button className="nao" onClick={() => { f.mudar('motivoRecusa', `${pergunta.nome}: não atendido`); setPasso('tudo-fora'); }}><X aria-hidden="true" /> Não</button>
+            <button className="nao" onClick={() => { setMotivoAntes(f.v.motivoRecusa); f.mudar('motivoRecusa', `${pergunta.nome}: não atendido`); setPasso('tudo-fora'); }}><X aria-hidden="true" /> Não</button>
           </div>
           <ol className="pontos" aria-hidden="true">{criterios.map((c, i) => <li key={c.id} className={i < respostas.length ? 'feito' : i === respostas.length ? 'e' : ''} />)}</ol>
           <button className="elo" onClick={() => (respostas.length ? setRespostas(respostas.slice(0, -1)) : setPasso('separar'))}>Voltar</button>
@@ -91,7 +93,7 @@ function Guia({ l, criterios, ponto, aoTerminar }: { l: Lote; criterios: Criteri
           <h1>Este lote não pode ser aproveitado</h1>
           <p className="abre">{respostas.length < criterios.length && recusadoG < l.recebidoG ? 'Uma das cinco condições de segurança não foi atendida.' : 'Todo o peso foi separado como impróprio.'} Os {kg(l.recebidoG)} ficam registrados como recusados.</p>
           <Texto f={f} nome="motivoRecusa" rotulo="Motivo" />{oQueFoi}
-          <div className="acoes fim"><button type="button" className="botao claro grande" onClick={() => setPasso(recusadoG === l.recebidoG ? 'separar' : 'perguntas')}>Voltar</button><Enviar f={f} classe="grande perigo">Recusar o lote</Enviar></div>
+          <div className="acoes fim"><button type="button" className="botao claro grande" onClick={() => { if (recusadoG === l.recebidoG) return setPasso('separar'); f.mudar('motivoRecusa', motivoAntes); setPasso('perguntas'); }}>Voltar</button><Enviar f={f} classe="grande perigo">Recusar o lote</Enviar></div>
         </form>
       )}
       <p className="suave rodape-triagem">Em dúvida, não aproveite. <Link to="/aprender" target="_blank">Ver orientações</Link></p>

@@ -40,17 +40,19 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
                 (double)i.BrutoG / i.LiquidoG, i.ProntoG is { } p ? (double)p / i.LiquidoG : null))],
             e.Ingredientes.Sum(i => i.BrutoG), liquido, e.PesoFinalG, e.PesoFinalG is { } f && liquido > 0 ? (double)f / liquido : null,
             e.Ph, e.Umidade, e.AtividadeAgua, Regras.AvaliarSeguranca(e.Familia, e.Ph, e.Umidade, e.AtividadeAgua), e.Sensorial, e.Ajustes, e.Alergenicos,
-            e.Fotos, e.Responsavel, e.Resultado, e.Prototipo?.Id, e.Prototipo?.Codigo);
+            e.Fotos, e.Responsavel, e.Resultado, e.Prototipo?.Id, e.Prototipo?.Codigo, e.Licao, e.LicaoNoLivro);
     }
 
     private static PrototipoResponse Ver(Prototipo p, Ensaio e) => new(p.Id, p.Codigo, p.Nome, e.Id, e.Familia, p.Porcoes, p.ModoPreparo, p.PontosControle,
         p.Alergenicos, p.Armazenamento, p.CustoCentavos, p.Procedimento, p.Limitacoes, p.Embalagem, p.Uso, p.Validacao, p.Responsavel, p.Publicado, p.FichaCompleta);
 
+    private Task<Ensaio> EnsaioAsync(int? id, CancellationToken ct) => Ensaios.Where(e => e.Id == id && e.Simulado == quem.Simulado).AcharAsync("Ensaio não encontrado.", ct);
+
     public async Task<CriadoResponse> SalvarEnsaioAsync(int? id, SalvarEnsaioRequest r, CancellationToken ct)
     {
-        var atual = id is null ? null : await Ensaios.Where(e => e.Id == id).AcharAsync("Ensaio não encontrado.", ct);
-        var simulado = atual?.Simulado ?? quem.Simulado;
-        var ingredientes = await LerIngredientesAsync(r.Ingredientes, atual, simulado, ct);
+        var atual = id is null ? null : await EnsaioAsync(id, ct);
+        var simulado = quem.Simulado;
+        var ingredientes = await LerIngredientesAsync(r.Ingredientes ?? [], atual, simulado, ct);
         var familia = Regras.Escolha(r.Familia, "familia", "Tipo de preparo");
         var e = atual ?? new Ensaio { Nome = "", Processo = "", Responsavel = "", Simulado = simulado };
         e.Nome = Regras.Texto(r.Nome, "nome", "Nome da preparação", 120);
@@ -67,6 +69,8 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
         e.Fotos = Regras.Opcional(r.Fotos, "fotos", "Fotos", 500);
         e.Responsavel = Regras.Texto(r.Responsavel, "responsavel", "Responsável", 120);
         e.Resultado = Regras.Escolha(r.Resultado, "resultado", "Resultado");
+        e.Licao = Regras.Opcional(r.Licao, "licao", "O que não deu certo e por quê", 2000);
+        e.LicaoNoLivro = r.LicaoNoLivro && e.Licao is not null;
         if (e.Prototipo is { } p)
         {
             if (e.Resultado == ResultadoEnsaio.Descartado) throw new RegraException("Este ensaio originou um protótipo e não pode ser marcado como descartado.", campo: "resultado");
@@ -82,7 +86,7 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
 
     private async Task<List<Ingrediente>> LerIngredientesAsync(IReadOnlyList<IngredienteRequest> lista, Ensaio? atual, bool simulado, CancellationToken ct)
     {
-        if (lista.Count is 0 or > 40) throw new RegraException("Informe os ingredientes do ensaio.", campo: "ingredientes");
+        if (lista.Count is 0 or > 40 || lista.Any(i => i is null)) throw new RegraException("Informe os ingredientes do ensaio.", campo: "ingredientes");
         var ids = lista.Select(i => i.LoteId).OfType<int>().Distinct().ToList();
         var lotes = await db.Lotes.Include(l => l.Usos).Where(l => ids.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
         var antigos = atual?.Ingredientes.Select(i => i.LoteId).ToHashSet() ?? [];
@@ -114,7 +118,7 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
 
     public async Task ExcluirEnsaioAsync(int id, CancellationToken ct)
     {
-        var e = await Ensaios.Where(x => x.Id == id).AcharAsync("Ensaio não encontrado.", ct);
+        var e = await EnsaioAsync(id, ct);
         if (e.Prototipo is not null) throw new RegraException("Este ensaio originou um protótipo e não pode ser excluído.", 409);
         db.Ensaios.Remove(e);
         await db.ApagarAnexosAsync(TipoAnexo.Ensaio, e.Id, ct);
@@ -123,7 +127,7 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
 
     public async Task<CriadoResponse> CriarPrototipoAsync(int? ensaioId, CancellationToken ct)
     {
-        var e = await Ensaios.Where(x => x.Id == ensaioId).AcharAsync("Ensaio não encontrado.", ct);
+        var e = await EnsaioAsync(ensaioId, ct);
         if (e.Resultado != ResultadoEnsaio.Promissor) throw new RegraException("Só ensaios marcados como promissores viram protótipo.");
         if (e.Prototipo is not null) throw new RegraException("Este ensaio já originou um protótipo.", 409);
         var p = new Prototipo { Ensaio = e, Nome = e.Nome, Alergenicos = e.Alergenicos, Responsavel = e.Responsavel, CriadoEm = relogio.Hoje };
@@ -135,7 +139,7 @@ public sealed class LaboratorioService(Banco db, Contexto quem, Relogio relogio)
 
     public async Task<CriadoResponse> SalvarPrototipoAsync(int id, SalvarPrototipoRequest r, CancellationToken ct)
     {
-        var p = await db.Prototipos.Include(x => x.Ensaio).Where(x => x.Id == id).AcharAsync("Protótipo não encontrado.", ct);
+        var p = await db.Prototipos.Include(x => x.Ensaio).Where(x => x.Id == id && x.Ensaio!.Simulado == quem.Simulado).AcharAsync("Protótipo não encontrado.", ct);
         var e = p.Ensaio!;
         p.Nome = Regras.Texto(r.Nome, "nome", "Nome", 120);
         p.Porcoes = Regras.Inteiro(r.Porcoes, "porcoes", "Porções");

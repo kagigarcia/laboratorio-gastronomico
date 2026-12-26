@@ -1,7 +1,7 @@
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { equipe, useAcao, useEquipe, useSite } from '../api.ts';
+import { consultas, equipe, useAcao, useEquipe, useSite } from '../api.ts';
 import { desenhoDe, Horti } from '../desenhos.tsx';
 import { dia, gramas, hoje, kg, lerG, lerNumero, numero, paraCampo, plural, porcento, reais } from '../formato.ts';
 import type { Criado, Ensaio, Familia, Laboratorio, Nivel, Prototipo, Resultado } from '../tipos.ts';
@@ -19,7 +19,7 @@ export function Ensaios() {
   const { data: s } = useSite();
   return (
     <div className="pilha larga">
-      <header className="linha entre"><div><h1>Ensaios</h1><p className="abre">Cada teste na cozinha tem uma ficha. A meta é de dez.</p></div><Link className="botao" to="/equipe/ensaios/novo"><Plus aria-hidden="true" /> Novo ensaio</Link></header>
+      <header className="linha entre"><div><h1>Ensaios</h1><p className="abre">Cada teste na cozinha tem uma ficha.</p></div><div className="linha"><Link className="botao claro" to="/equipe/fichas/ensaio"><Printer aria-hidden="true" /> Ficha em papel</Link><Link className="botao" to="/equipe/ensaios/novo"><Plus aria-hidden="true" /> Novo ensaio</Link></div></header>
       <Esperar q={q}>{(r) => <>
         {r.lotes.length > 0 && <section className="pilha"><h2>Na bancada</h2><ul className="lista">{r.lotes.map((l) => <li key={l.id}><Horti tipo={desenhoDe(l.alimento)} /><div><strong>{l.alimento}, {kg(l.saldoG)}</strong><span>{l.codigo}, liberado para a cozinha</span></div><Link className="botao claro menor" to={`/equipe/ensaios/novo?lote=${l.id}`}>Usar</Link></li>)}</ul></section>}
         <section className="pilha"><h2>Fichas</h2>{r.ensaios.length === 0 ? <Vazio titulo="Nenhum ensaio registrado" figura={<Horti tipo="berinjela" className="g" />} /> : <div className="grade">{r.ensaios.map((e) => <Link key={e.id} to={`/equipe/ensaios/${e.id}`} className="cartao pilha curta">
@@ -53,12 +53,11 @@ function Ficha({ e, r, loteInicial }: { e: Ensaio | null; r: Laboratorio; loteIn
   const f = useForm(() => ({
     nome: e?.nome ?? '', familia: (e?.familia ?? '') as Familia | '', data: e?.data ?? hoje(), responsavel: e?.responsavel ?? s?.usuario?.nome ?? '', processo: e?.processo ?? '', pesoFinalG: paraCampo(e?.pesoFinalG),
     ph: paraCampo(e?.ph), umidade: paraCampo(e?.umidade), atividadeAgua: paraCampo(e?.atividadeAgua), sensorial: e?.sensorial ?? '', ajustes: e?.ajustes ?? '', alergenicos: e?.alergenicos ?? '', fotos: e?.fotos ?? '',
-    resultado: (e?.resultado ?? '') as Resultado | '',
+    resultado: (e?.resultado ?? '') as Resultado | '', licao: e?.licao ?? '', licaoNoLivro: e?.licaoNoLivro ?? false,
     ingredientes: e ? e.ingredientes.map((i) => ing({ loteId: i.loteId ? String(i.loteId) : '', nome: i.nome, bruto: paraCampo(i.brutoG), liquido: paraCampo(i.liquidoG), pronto: paraCampo(i.prontoG) }))
       : [ing(loteInicial ? { loteId: loteInicial, nome: r.lotes.find((l) => String(l.id) === loteInicial)?.alimento ?? '' } : {})],
   }));
   const salvar = useAcao((c: object) => equipe<Criado>(e ? 'PUT' : 'POST', `/ensaios${e ? `/${e.id}` : ''}`, c));
-  const apagar = useAcao(() => equipe('DELETE', `/ensaios/${e!.id}`));
   const familia = f.v.familia && s?.projeto.familias[f.v.familia];
   const opcoes: [string, string][] = r.lotes.map((l) => [String(l.id), `${l.codigo}, ${l.alimento} (${kg(l.saldoG)})`]);
   // Na edição, o lote já usado aqui continua na lista mesmo sem saldo.
@@ -102,12 +101,14 @@ function Ficha({ e, r, loteInicial }: { e: Ensaio | null; r: Laboratorio; loteIn
             {(!f.v.familia || !PEDE_PH.includes(f.v.familia) || f.v.umidade) && <Texto f={f} nome="umidade" rotulo="Umidade final" unidade="%" dica="O limite é 10%." opcional />}
             {(!f.v.familia || !PEDE_PH.includes(f.v.familia) || f.v.atividadeAgua) && <Texto f={f} nome="atividadeAgua" rotulo="Atividade de água" inputMode="decimal" dica="O limite é 0,60." opcional />}</div></section>
         <section className="cartao pilha"><h2>Como ficou</h2><Escolha f={f} nome="resultado" rotulo="Resultado" classe="tres" opcoes={[{ valor: 'ajustar', titulo: 'Ajustar', texto: 'Repetir com mudanças.' }, { valor: 'promissor', titulo: 'Promissor', texto: 'Pode virar protótipo.' }, { valor: 'descartado', titulo: 'Descartado', texto: 'Não vale seguir.' }]} />
-          <Texto f={f} nome="sensorial" rotulo="Cor, cheiro, sabor e textura" area linhas={3} opcional dica="Só com a turma, em aula. Teste com convidados precisa de comitê de ética." /><Texto f={f} nome="ajustes" rotulo="O que mudar na próxima vez" area linhas={3} opcional />
+          <Texto f={f} nome="sensorial" rotulo="Cor, cheiro, sabor e textura" area linhas={3} opcional dica="Só com a turma, em aula. Teste com convidados precisa de comitê de ética." />
+          <Texto f={f} nome="licao" rotulo="O que não deu certo e por quê" area linhas={3} opcional dica="Vale para o livro e para o relatório final. Conte sem citar nomes." /><Texto f={f} nome="ajustes" rotulo="O que mudar na próxima vez" area linhas={3} opcional />
+          {f.v.licao.trim() && <Marcar f={f} nome="licaoNoLivro">Contar no livro, na parte “O que não deu certo”</Marcar>}
           <div className="dois"><Texto f={f} nome="alergenicos" rotulo="Alergênicos" opcional /><Texto f={f} nome="fotos" rotulo="Link de fotos já guardadas" opcional /></div>
           {e ? <Anexos tipo="ensaio" alvo={e.id} titulo="Fotos do ensaio" /> : <p className="dica">Depois de salvar, você pode anexar fotos.</p>}</section>
         <div className="salvar"><Enviar f={f} classe="grande">Salvar ensaio</Enviar>{e && coord && !e.prototipoId && <button type="button" className="elo perigoso" onClick={() => setExcluir(true)}>Excluir ficha</button>}</div>
       </form>
-      {excluir && e && <Confirmar perigo titulo={`Excluir ${e.codigo}?`} texto={<p>A ficha e as fotos serão apagadas e não poderão ser recuperadas. O peso usado volta para o saldo do lote.</p>} botao="Excluir ficha" aoFechar={() => setExcluir(false)} acao={async () => { await ir('/equipe/ensaios'); await apagar.mutateAsync(); avisar('Ficha excluída.'); }} />}
+      {excluir && e && <Confirmar perigo titulo={`Excluir ${e.codigo}?`} texto={<p>A ficha e as fotos serão apagadas e não poderão ser recuperadas. O peso usado volta para o saldo do lote.</p>} botao="Excluir ficha" aoFechar={() => setExcluir(false)} acao={async () => { await equipe('DELETE', `/ensaios/${e.id}`); avisar('Ficha excluída.'); await consultas.invalidateQueries({ refetchType: 'none' }); await ir('/equipe/ensaios'); }} />}
     </div>
   );
 }
@@ -119,7 +120,8 @@ export function Prototipos() {
   const ir = useNavigate();
   const criar = useAcao((ensaioId: number) => equipe<Criado>('POST', '/prototipos', { ensaioId }));
   return (
-    <div className="pilha larga"><header><h1>Protótipos</h1><p className="abre">Os cinco melhores ensaios viram ficha técnica e procedimento.</p></header>
+    <div className="pilha larga"><header><h1>Protótipos</h1><p className="abre">Os melhores ensaios viram ficha técnica e procedimento.</p></header>
+      {criar.error && <p className="faixa tomate" role="alert">{criar.error.message}</p>}
       <Esperar q={q}>{(r) => {
         const candidatos = r.ensaios.filter((e) => e.resultado === 'promissor' && !e.prototipoId);
         return <>

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RedeSolidaria.Dados;
 using RedeSolidaria.Dominio;
@@ -36,7 +35,6 @@ internal static class Demonstracao
         ];
         db.AddRange(of);
         db.AddRange(rc);
-        var hasher = new PasswordHasher<Usuario>();
         var usuarios = Acessos.Select(a =>
         {
             var u = new Usuario
@@ -44,7 +42,7 @@ internal static class Demonstracao
                 Nome = a.Perfil switch { Perfil.Coordenacao => "Coordenação Demo", Perfil.Equipe => "Equipe Demo", _ => "Instituição Exemplo" },
                 Email = a.Email, Perfil = a.Perfil, Selo = Guid.NewGuid().ToString("N"), Receptor = a.Perfil == Perfil.Receptor ? rc[0] : null,
             };
-            u.SenhaHash = hasher.HashPassword(u, a.Senha);
+            u.SenhaHash = Senhas.Hasher.HashPassword(u, a.Senha);
             return u;
         }).ToList();
         db.AddRange(usuarios);
@@ -102,12 +100,13 @@ internal static class Demonstracao
             new()
             {
                 Nome = "Picles de chuchu", Familia = Familia.Conservas, Data = Dia(-1), Responsavel = "Equipe de exemplo", Resultado = ResultadoEnsaio.Ajustar, Simulado = true,
-                Processo = "1. Higienizar.\n2. Cortar.\n3. Cobrir com salmoura ácida.\n4. Medir o pH de equilíbrio.", PesoFinalG = 1_430, Ph = 4.8, Ajustes = "pH acima do limite: aumentar a acidificação.",
+                Processo = "1. Higienizar.\n2. Cortar.\n3. Cobrir com salmoura ácida.\n4. Medir o pH de equilíbrio.", PesoFinalG = 1_430, Ph = 4.8, Ajustes = "Aumentar a proporção de vinagre e medir de novo depois do repouso.",
+                Licao = "O pH parou em 4,8, acima do limite de 4,5. O chuchu solta muita água e dilui o vinagre. O lote não foi servido.", LicaoNoLivro = true,
                 Ingredientes = [new() { Nome = "Chuchu", BrutoG = 1_200, LiquidoG = 1_010 }, new() { Nome = "Vinagre", BrutoG = 500, LiquidoG = 500 }],
             },
         ];
         db.AddRange(ensaios);
-        db.Add(new Prototipo
+        db.Add(ensaios[0].Prototipo = new Prototipo
         {
             Ensaio = ensaios[0], Nome = "Farinha de banana-da-terra", Porcoes = 23, Responsavel = "Equipe de exemplo", Publicado = true, CustoCentavos = 420, CriadoEm = Dia(-6),
             ModoPreparo = "1. Higienize as bananas por 10 minutos em água clorada a 200 ppm e enxágue.\n2. Descasque e corte em fatias finas.\n3. Desidrate até as fatias quebrarem ao dobrar.\n4. Moa, peneire e embale seco e fechado.",
@@ -115,21 +114,23 @@ internal static class Demonstracao
             Limitacoes = "Receita de demonstração do sistema, sem validação técnica.", Procedimento = "Registrar lote, peso bruto e líquido, tempo de secagem e umidade final.",
         });
 
-        Inscricao Pessoa(string nome, bool presente = false) => new() { Nome = nome, ChaveNome = Regras.ChaveNome(nome), ConsentimentoEm = agora, Presente = presente };
+        Inscricao Pessoa(string nome, bool presente = false, string? contato = null) => new() { Nome = nome, ChaveNome = Regras.ChaveNome(nome), Contato = contato, ConsentimentoEm = agora, Presente = presente, PeloSite = contato is not null };
+        var jovem = Pessoa("Elisa Exemplo");
+        (jovem.Menor, jovem.Responsavel, jovem.ContatoResponsavel, jovem.PeloSite) = (true, "Responsável Exemplo", "(27) 90000-0010", true);
         db.AddRange(
-            new Oficina { AvaliacaoCodigo = "DEMAVAL2", Titulo = "Aproveitamento integral de hortaliças", Descricao = "Talos, cascas e folhas em preparos do dia a dia.", Data = Hora(-5, 14), Local = Projeto.Instituicao, Vagas = 15, Situacao = SituacaoOficina.Realizada, Simulado = true,
+            new Oficina { AvaliacaoCodigo = "DEMAVAL2", Titulo = "Aproveitamento integral de hortaliças", Descricao = "Talos, cascas e folhas em preparos do dia a dia.", Data = Hora(-2, 14), Local = Projeto.Instituicao, Vagas = 15, Situacao = SituacaoOficina.Realizada, Simulado = true, AvaliacaoEncerradaEm = agora,
                 Inscricoes = [Pessoa("Ana Exemplo", true), Pessoa("Bruno Exemplo", true), Pessoa("Carla Exemplo", true), Pessoa("Davi Exemplo")] },
             new Oficina { AvaliacaoCodigo = "DEMAVAL3", Titulo = "Secagem de frutas fora do padrão", Descricao = "Higienização, corte e desidratação de frutas maduras ou tortinhas.", Data = Hora(20, 14), Local = Projeto.Instituicao, Vagas = 20, Situacao = SituacaoOficina.Aberta, Simulado = true,
-                Inscricoes = [Pessoa("Ana Exemplo"), Pessoa("Elisa Exemplo")] });
+                Inscricoes = [Pessoa("Ana Exemplo", contato: "(27) 90000-0011"), jovem] });
 
-        Estudante[] turma = [.. "ABC".Select((c, i) => new Estudante { Nome = $"Estudante Exemplo {c}", Turma = "Gastronomia", Autorizacao = "Autorização de exemplo", Bolsista = i == 0, NotaAntes = 5 + i, NotaDepois = 8, Simulado = true })];
+        Estudante[] turma = [.. "ABCD".Select((c, i) => new Estudante { Nome = $"Estudante Exemplo {c}", Turma = "Gastronomia", Autorizacao = "Autorização de exemplo", Bolsista = i == 0, NotaAntes = 5 + i, NotaDepois = 8, Simulado = true })];
         db.Add(new Atividade { Data = Dia(-7), Descricao = "Ensaio de farinha de banana-da-terra", Supervisao = "Professora de exemplo", Estudantes = [.. turma] });
         db.Add(new EntregaRegistro { Id = "diagnostico", Situacao = SituacaoEntrega.Andamento, Observacao = "Exemplo de entrega em andamento." });
         Receita Escrever(string titulo, CategoriaReceita? categoria, string alimento, string preparo, string aproveita, string? ingredientes = null, int? porcoes = null, int? minutos = null,
             string? alergenicos = null, string? guardar = null, SituacaoReceita situacao = SituacaoReceita.Publicada) => new()
         {
             Tipo = ingredientes is null ? TipoReceita.Dica : TipoReceita.Receita, Titulo = titulo, Categoria = categoria, Alimento = alimento, Preparo = preparo, Aproveita = aproveita, Ingredientes = ingredientes,
-            Porcoes = porcoes, Minutos = minutos, Alergenicos = alergenicos, Guardar = guardar, Autor = "Equipe de exemplo", Situacao = situacao, PeloSite = situacao == SituacaoReceita.Enviada, Simulado = true, CriadaEm = agora,
+            Porcoes = porcoes, Minutos = minutos, Alergenicos = alergenicos, Guardar = guardar, Autor = "Equipe de exemplo", Situacao = situacao, PeloSite = situacao == SituacaoReceita.Enviada, Simulado = true, CriadaEm = agora, AutorizadoEm = agora,
         };
         const string geladeira = "Na geladeira, em pote fechado. Consuma em até 2 dias.";
         db.AddRange(
@@ -152,7 +153,52 @@ internal static class Demonstracao
             Escrever("Folhas que duram mais", null, "Folhas", "Seque bem as folhas depois de higienizar e guarde em pote com papel-toalha. A umidade é o que faz a folha estragar primeiro.", "Alface, couve e rúcula"),
             Escrever("Farofa de casca de banana", CategoriaReceita.Acompanhamentos, "Banana", "Higienize as cascas e pique bem fino.\nRefogue com cebola até secar a água.\nJunte a farinha de mandioca e mexa até ficar crocante.", "Casca de banana", "Cascas de 4 bananas\n1 cebola\n2 colheres (sopa) de óleo\n2 xícaras de farinha de mandioca\nSal a gosto", 6, 25,
                 situacao: SituacaoReceita.Enviada));
+        db.AddRange(
+            new Integrante { Nome = "Estagiária Exemplo", Papel = PapelIntegrante.Estagiario, Funcao = "Rede Solidária e registros", Sobre = "Aqui entra uma frase curta que a própria pessoa escreve.", AutorizadoEm = Dia(-3), AutorizacaoOnde = "Pasta de exemplo", Publicado = true },
+            new Integrante { Nome = "Estagiário Exemplo", Papel = PapelIntegrante.Estagiario, Funcao = "Ensaios na cozinha", AutorizadoEm = Dia(-3), AutorizacaoOnde = "Pasta de exemplo", Publicado = true },
+            new Integrante { Nome = "Estudante Exemplo", Papel = PapelIntegrante.Estudante, Funcao = "Triagem e oficinas" });
+        db.AddRange(RoteiroService.Modelo(publicar: true));
+
+        // Uma prova de sabor já encerrada, outra com fichas ainda por lançar e a autoavaliação que a turma já terminou.
+        Prova Provar(string codigo, int dias, int pessoas, params (int, int, int, int, int)[] notas) => new()
+        {
+            Prototipo = ensaios[0].Prototipo!, Data = Hora(dias, 10), Tipo = TipoProva.Aula, Codigo = codigo, Pessoas = pessoas, LiberadoPor = "Professora de exemplo",
+            Notas = [.. notas.Select((n, i) => new Nota { Aparencia = n.Item1, Aroma = n.Item2, Sabor = n.Item3, Textura = n.Item4, Geral = n.Item5, Comentario = i == 1 ? "Ficou boa no mingau." : i == 2 ? "Senti uns grumos." : null })],
+        };
+        db.AddRange(
+            Provar("DEMPRVA3", -5, 5, (7, 6, 7, 6, 7), (8, 7, 8, 7, 8), (6, 7, 7, 5, 7), (8, 8, 9, 7, 8), (7, 6, 6, 6, 6)),
+            Provar("DEMPRVA2", -1, 8, (8, 7, 8, 8, 8), (7, 7, 7, 8, 8), (8, 8, 8, 7, 9), (9, 7, 8, 8, 8)));
+        db.AddRange(
+            new Autoavaliacao { Rendimento = Autonomia.Sozinho, BoasPraticas = Autonomia.Sozinho, Registro = Autonomia.ComAjuda, Aprendi = "Calcular quanto se perde na casca.", Falta = "Preencher a ficha sem ajuda.", Simulado = true },
+            new Autoavaliacao { Rendimento = Autonomia.ComAjuda, BoasPraticas = Autonomia.Sozinho, Registro = Autonomia.ComAjuda, Aprendi = "Higienizar com a medida certa de cloro.", Simulado = true },
+            new Autoavaliacao { Rendimento = Autonomia.AindaNao, BoasPraticas = Autonomia.ComAjuda, Registro = Autonomia.Sozinho, Falta = "Fazer a conta do rendimento.", Simulado = true });
+        // Contato e prazo de exemplo. Quem responde pelos dados e a base legal ficam em branco, como em um sistema novo.
+        await db.GravarAjusteAsync(BancoExtensoes.ChaveContato, "privacidade@exemplo.test (contato de exemplo)", ct);
+        await db.GravarAjusteAsync(BancoExtensoes.ChavePrazo, "30", ct);
+
+        Custo Gasto(int dias, CategoriaCusto categoria, string descricao, int centavos, OrigemCusto origem) => new() { Data = Dia(dias), Categoria = categoria, Descricao = descricao, ValorCentavos = centavos, Origem = origem, Simulado = true };
+        db.AddRange(
+            Gasto(-40, CategoriaCusto.Equipamento, "Medidor de pH", 28_900, OrigemCusto.Programa), Gasto(-38, CategoriaCusto.Embalagens, "Potes de vidro com tampa, 48 unidades", 14_400, OrigemCusto.Escola),
+            Gasto(-9, CategoriaCusto.Ingredientes, "Vinagre, sal e temperos", 6_250, OrigemCusto.Escola), Gasto(-7, CategoriaCusto.Transporte, "Combustível para duas retiradas", 9_000, OrigemCusto.Equipe),
+            Gasto(-3, CategoriaCusto.Impressao, "Fichas da oficina", 1_800, OrigemCusto.Escola));
+        var riscos = MatrizDeRiscos.Inicial().ToArray();
+        (riscos[3].Situacao, riscos[3].OQueFoiFeito) = (SituacaoRisco.Aconteceu, "O picles de chuchu parou em pH 4,8. O lote foi descartado e a receita voltou para ajuste.");
+        db.AddRange(riscos);
+        // A lista sugerida, com exemplos de como fica quando algo anda. O resto continua em aberto, como em um sistema novo.
+        var pendencias = PendenciasIniciais.Criar();
+        (pendencias[3].Situacao, pendencias[3].Prazo) = (SituacaoPendencia.Andamento, Dia(12));
+        (pendencias[5].Situacao, pendencias[5].Decisao, pendencias[5].ResolvidaEm) = (SituacaoPendencia.Resolvida, "Texto de exemplo. Cópia toda sexta, em pendrive cifrado, no armário da coordenação.", Dia(-6));
+        (pendencias[8].Titulo, pendencias[8].Situacao, pendencias[8].Decisao, pendencias[8].ResolvidaEm, pendencias[8].NoAviso) = ("Como conferimos quem pede os próprios dados", SituacaoPendencia.Resolvida, "Texto de exemplo. Ligamos para o contato que já está no cadastro.", Dia(-6), true);
+        db.AddRange(pendencias);
+        foreach (var (campo, texto) in new[]
+        {
+            ("resumo", "Texto de exemplo. Em doze meses, o laboratório recebeu frutas e hortaliças fora do padrão, conferiu cada lote e dividiu o que estava bom entre doação e aula."),
+            ("aprendizados", "Pesar antes e depois de limpar mudou a forma de cozinhar da turma.\nA conta do rendimento ainda é o ponto mais difícil e precisa de mais uma aula."),
+            ("replicacao", "Uma cozinha com balança, medidor de pH e geladeira.\nUma pessoa docente responsável pela triagem.\nPelo menos um feirante e uma instituição com anuência assinada."),
+        })
+            await db.GravarAjusteAsync($"final.teste.{campo}", texto, ct);
         await db.GravarAjusteAsync(ReceitasService.ChaveLiberado, "sim", ct);
+        await db.GravarAjusteAsync(ReceitasService.ChaveLicenca, nameof(LicencaLivro.ByNc), ct);
         await db.SaveChangesAsync(ct);
 
         // Turma de exemplo: menos acertos antes, mais acertos depois.

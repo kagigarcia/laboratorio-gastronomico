@@ -7,7 +7,7 @@
 ### Site público
 GET {{base}}/site
 
-### Doar
+### Doar. "versaoAviso", opcional, é a que veio em /site: se o aviso mudou, volta 409 para a pessoa ler de novo
 POST {{base}}/ofertas
 Content-Type: {{json}}
 
@@ -25,6 +25,12 @@ Content-Type: {{json}}
 
 { "nome": "Pessoa Exemplo", "contato": "(27) 90000-0010", "menor": false, "consentimento": true }
 
+### Menor de 18 anos: o responsável e o contato dele são obrigatórios
+POST {{base}}/oficinas/2/inscricoes
+Content-Type: {{json}}
+
+{ "nome": "Estudante Exemplo", "menor": true, "responsavel": "Responsável Exemplo", "contatoResponsavel": "(27) 90000-0012", "idadeConfirmada": 14, "consentimento": true }
+
 ### Primeiro acesso (só no sistema de verdade, porta 5080, com o código da janela)
 POST http://localhost:5080/api/configuracao
 Content-Type: {{json}}
@@ -37,13 +43,13 @@ Content-Type: {{json}}
 
 { "email": "EMAIL-DA-JANELA", "senha": "SENHA-DA-JANELA" }
 
-### Trocar senha
+### Trocar senha: encerra as outras sessões
 PUT {{base}}/sessao/senha
 Content-Type: {{json}}
 
 { "atual": "SENHA-ATUAL", "nova": "SENHA-NOVA-10" }
 
-### Sair
+### Sair, em todos os aparelhos
 DELETE {{base}}/sessao
 
 ### ---------- Alimentos ----------
@@ -66,6 +72,12 @@ POST {{base}}/equipe/ofertas/8/recusa?caderno=teste
 Content-Type: {{json}}
 
 { "motivo": "Sem transporte neste horário" }
+
+### Corrigir nome, contato ou local da oferta (coordenação)
+PUT {{base}}/equipe/ofertas/7/contato?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Feirante Exemplo", "contato": "(27) 90000-0013", "local": "Feira de exemplo, barraca 12" }
 
 ###
 GET {{base}}/equipe/lotes?caderno=teste
@@ -142,6 +154,9 @@ Content-Type: {{json}}
 
 { "nome": "Instituição Exemplo 2", "ativo": true }
 
+### Apagar contato, responsável técnico e termo (coordenação, instituição desligada)
+DELETE {{base}}/equipe/receptores/2/dados?caderno=teste
+
 ### ---------- Cozinha ----------
 GET {{base}}/equipe/laboratorio?caderno=teste
 
@@ -193,6 +208,21 @@ Content-Type: {{json}}
 
 { "nome": "Pessoa Exemplo 2", "menor": false, "consentimento": true }
 
+### Ficha do responsável recebida e uso da imagem
+PUT {{base}}/equipe/inscricoes/6/autorizacoes?caderno=teste
+Content-Type: {{json}}
+
+{ "responsavel": true, "imagem": false }
+
+### Corrigir os dados de quem se inscreveu (coordenação)
+PUT {{base}}/equipe/inscricoes/5?caderno=teste
+Content-Type: {{json}}
+
+{ "nome": "Ana Exemplo", "contato": "(27) 90000-0011", "menor": false }
+
+### Retirar da lista quem não esteve presente
+DELETE {{base}}/equipe/inscricoes/5?caderno=teste
+
 ### Chamada
 PUT {{base}}/equipe/oficinas/1/presenca?caderno=teste
 Content-Type: {{json}}
@@ -219,6 +249,12 @@ POST {{base}}/equipe/atividades?caderno=teste
 Content-Type: {{json}}
 
 { "data": "2026-12-20", "descricao": "Aula de cortes", "supervisao": "Professora Exemplo", "estudantes": [1] }
+
+### Corrigir os textos (coordenação)
+PUT {{base}}/equipe/atividades/1?caderno=teste
+Content-Type: {{json}}
+
+{ "descricao": "Prática de cortes", "supervisao": "Docente de exemplo" }
 
 ###
 DELETE {{base}}/equipe/atividades/1?caderno=teste
@@ -260,16 +296,61 @@ Content-Type: {{json}}
 PUT {{base}}/equipe/contato
 Content-Type: {{json}}
 
-{ "contato": "Secretaria da escola" }
+{ "contato": "Secretaria da escola", "responsavel": null, "encarregado": null, "baseLegal": null, "prazoDias": 30, "idadeMinima": 14, "usos": { "doador": { "baseLegal": null, "guarda": "Texto de exemplo: por cinco anos." } } }
+
+### O mesmo, dizendo o que a tela mostrava ao abrir: só muda o que é diferente de "antes", e o que outra pessoa escreveu fica
+PUT {{base}}/equipe/contato
+Content-Type: {{json}}
+
+{ "contato": "Secretaria da escola", "idadeMinima": 16, "antes": { "contato": "Secretaria da escola", "idadeMinima": 14 } }
+
+### O que a escola tinha escrito em cada aviso já trocado (coordenação)
+GET {{base}}/equipe/aviso/anteriores
+
+### Excluir uma versão anterior, só quando o texto dela tem o nome de alguém
+DELETE {{base}}/equipe/aviso/anteriores/2026-12-26-2
+
+### Página Quem faz, pública
+GET {{base}}/quem-faz
+
+###
+GET {{base}}/quem-faz/fotos/1
+
+###
+GET {{base}}/equipe/integrantes
+
+###
+POST {{base}}/equipe/integrantes
+Content-Type: {{json}}
+
+{ "nome": "Pessoa Exemplo", "papel": "estagiario", "funcao": "Ensaios na cozinha", "autorizadoEm": "2026-12-10", "autorizacaoOnde": "Pasta 3", "responsavel": null, "publicar": true }
+
+###
+PUT {{base}}/equipe/integrantes/1
+Content-Type: {{json}}
+
+{ "nome": "Pessoa Exemplo", "papel": "estagiario", "autorizadoEm": null, "publicar": false }
+
+###
+DELETE {{base}}/equipe/integrantes/1
 
 ###
 GET {{base}}/equipe/usuarios
 
-###
+### Criar acesso: a senha provisória vem só nesta resposta
 POST {{base}}/equipe/usuarios
 Content-Type: {{json}}
 
-{ "nome": "Pessoa Nova", "email": "nova@exemplo.test", "senha": "troque-esta-senha", "perfil": "equipe" }
+{ "nome": "Pessoa Nova", "email": "nova@exemplo.test", "perfil": "equipe" }
+
+### Corrigir nome e e-mail
+PUT {{base}}/equipe/usuarios/2
+Content-Type: {{json}}
+
+{ "nome": "Equipe Demo", "email": "equipe@demo.test" }
+
+### Gerar outra senha provisória
+POST {{base}}/equipe/usuarios/2/senha
 
 ###
 PUT {{base}}/equipe/usuarios/2/ativo
@@ -277,8 +358,26 @@ Content-Type: {{json}}
 
 { "ativo": true }
 
+### Apagar nome e e-mail de um acesso desligado
+DELETE {{base}}/equipe/usuarios/2/dados
+
+### Onde aparecem os dados de uma pessoa, nos dois cadernos
+POST {{base}}/equipe/pessoas/busca
+Content-Type: {{json}}
+
+{ "texto": "Exemplo" }
+
 ###
-GET {{base}}/equipe/auditoria
+GET {{base}}/equipe/auditoria?busca=peso&de=2026-12-01&ate=2026-12-31&pagina=1
+
+### Só o que veio do site, sem acesso
+GET {{base}}/equipe/auditoria?quem=0
+
+### Conferir se o histórico está inteiro
+GET {{base}}/equipe/auditoria/conferencia
+
+### Baixar em planilha
+GET {{base}}/equipe/auditoria/planilha
 
 ### ---------- Instituição que recebe (entre com o acesso de receptor) ----------
 GET {{base}}/receptor
@@ -294,6 +393,13 @@ POST {{base}}/receptor/lotes/5/confirmacao
 Content-Type: {{json}}
 
 { "recebidoG": 10000 }
+
+### ---------- Doação passada da ficha em papel ----------
+### Precisa da senha da equipe aberta. A versão do aviso fica vazia: quem doou leu e assinou o papel
+POST {{base}}/ofertas
+Content-Type: {{json}}
+
+{ "alimento": "Tomate", "quantidadeG": 8000, "condicao": "maduro", "retirarAte": "2027-11-30T16:00:00-03:00", "local": "Feira de exemplo", "nome": "Pessoa Exemplo", "contato": "(27) 90000-0009", "emPapel": true, "consentimento": true }
 
 ### ---------- Caixa com vários produtos ----------
 POST {{base}}/ofertas
@@ -327,7 +433,7 @@ GET {{base}}/equipe/receitas?caderno=teste
 POST {{base}}/equipe/receitas?caderno=teste
 Content-Type: {{json}}
 
-{ "tipo": "receita", "titulo": "Salada de casca", "categoria": "entradas", "ingredientes": "1 xícara de casca de melancia\n1 tomate", "preparo": "Pique tudo.\nMisture.", "alergenicos": "Nenhum", "publicar": true }
+{ "tipo": "receita", "titulo": "Salada de casca", "categoria": "entradas", "ingredientes": "1 xícara de casca de melancia\n1 tomate", "preparo": "Pique tudo.\nMisture.", "alergenicos": "Nenhum", "autor": "Turma de exemplo", "autorizado": true, "publicar": true }
 
 ###
 PUT {{base}}/equipe/receitas/1?caderno=teste
@@ -356,14 +462,146 @@ Content-Type: {{json}}
 
 { "momento": "depois", "respostas": [1, 2, 0, 2, 0, 1], "preparo": "sim", "comentario": null }
 
-### Resultado da turma
+### Encerrar antes do prazo: a partir de três respostas do fim
+POST {{base}}/equipe/oficinas/1/avaliacao/encerramento?caderno=teste
+
+### Resultado da turma, depois de encerrar
 GET {{base}}/equipe/oficinas/1/avaliacao?caderno=teste
 
 ### Apagar respostas (coordenação)
 DELETE {{base}}/equipe/oficinas/1/avaliacao?caderno=teste
 
+### ---------- Roteiro capixaba ----------
+GET {{base}}/roteiro
+
+### Paradas da equipe
+GET {{base}}/equipe/roteiro
+
+### ---------- Prova de sabor ----------
+GET {{base}}/equipe/provas?caderno=teste
+
+### Marcar prova
+POST {{base}}/equipe/provas?caderno=teste
+Content-Type: {{json}}
+
+{ "prototipoId": 1, "data": "2027-03-10T10:00:00-03:00", "tipo": "aula", "pessoas": 12, "liberadoPor": "Docente responsável" }
+
+### Ingredientes e alergênicos antes de provar
+GET {{base}}/provas/DEMPRVA2
+
+### Dar as notas: sem nome
+POST {{base}}/provas/DEMPRVA2
+Content-Type: {{json}}
+
+{ "aceite": true, "aparencia": 7, "aroma": 6, "sabor": 8, "textura": 7, "geral": 7, "comentario": "Menos sal" }
+
+### Corrigir o nome de quem liberou, mesmo com notas (coordenação)
+PUT {{base}}/equipe/provas/1/liberacao?caderno=teste
+Content-Type: {{json}}
+
+{ "liberadoPor": "Docente de exemplo" }
+
+### Encerrar antes do prazo: a partir de três notas
+POST {{base}}/equipe/provas/2/encerramento?caderno=teste
+
+### Excluir prova (coordenação)
+DELETE {{base}}/equipe/provas/1?caderno=teste
+
+### ---------- Autoavaliação dos estudantes ----------
+GET {{base}}/equipe/autoavaliacao?caderno=teste
+
+### Abrir o questionário
+POST {{base}}/equipe/autoavaliacao/codigo?caderno=teste
+
+### Responder: sem nome. O código vem na resposta de “Abrir o questionário”
+POST {{base}}/autoavaliacoes/CODIGO
+Content-Type: {{json}}
+
+{ "rendimento": "comAjuda", "boasPraticas": "sozinho", "registro": "aindaNao", "aprendi": "Pesar antes e depois", "falta": null }
+
+### Fechar o questionário
+DELETE {{base}}/equipe/autoavaliacao/codigo?caderno=teste
+
+### ---------- Custos, riscos e relatório final ----------
+GET {{base}}/equipe/custos?caderno=teste
+
+### Registrar gasto
+POST {{base}}/equipe/custos?caderno=teste
+Content-Type: {{json}}
+
+{ "data": "2026-12-20", "categoria": "embalagens", "descricao": "Potes de vidro", "valorCentavos": 14400, "origem": "escola" }
+
+### Riscos
+GET {{base}}/equipe/riscos?caderno=teste
+
+### Começar pelos riscos da proposta (só quando ainda não há nenhum)
+POST {{base}}/equipe/riscos/modelo?caderno=oficial
+
+### Atualizar um risco
+PUT {{base}}/equipe/riscos/1?caderno=teste
+Content-Type: {{json}}
+
+{ "descricao": "Poucos feirantes aderirem", "probabilidade": "medio", "impacto": "alto", "resposta": "Procurar outras feiras", "situacao": "aconteceu", "oQueFoiFeito": "Visita a mais duas feiras" }
+
+### Pendências: o que ainda falta decidir (a equipe lê; só a coordenação muda)
+GET {{base}}/equipe/pendencias?caderno=teste
+
+### Começar pela lista sugerida (só quando ainda não há nenhuma)
+POST {{base}}/equipe/pendencias/modelo?caderno=oficial
+
+### Incluir pendência
+POST {{base}}/equipe/pendencias?caderno=teste
+Content-Type: {{json}}
+
+{ "titulo": "Escolher o armário das fichas", "detalhe": null, "quemDecide": "Coordenação", "prazo": "2027-02-10", "situacao": "aberta", "decisao": null, "evidencia": null, "resolvidaEm": null, "trava": false, "noAviso": false }
+
+### Resolver pendência: pede a decisão e a data. "revisao" é a que veio na leitura; se outra pessoa já mudou, volta 409
+PUT {{base}}/equipe/pendencias/1?caderno=teste
+Content-Type: {{json}}
+
+{ "titulo": "Escolher o armário das fichas", "quemDecide": "Coordenação", "situacao": "resolvida", "decisao": "Armário da sala da coordenação", "resolvidaEm": "2026-12-26", "trava": false, "noAviso": false, "revisao": 1 }
+
+### Excluir pendência, com os arquivos dela
+DELETE {{base}}/equipe/pendencias/1?caderno=teste
+
+### Relatório final
+GET {{base}}/equipe/relatorio-final?caderno=teste
+
+### Textos do relatório final
+PUT {{base}}/equipe/relatorio-final?caderno=teste
+Content-Type: {{json}}
+
+{ "resumo": "O que o projeto fez", "aprendizados": null, "falhas": null, "replicacao": null, "proximos": null }
+
+### Mês de início do projeto (coordenação)
+PUT {{base}}/equipe/inicio
+Content-Type: {{json}}
+
+{ "mes": "2027-01" }
+
+### Metas da equipe (coordenação). Vazio volta para a da proposta; menor que ela é recusado
+PUT {{base}}/equipe/metas
+Content-Type: {{json}}
+
+{ "metas": { "massa": 250, "pessoas": 60, "oficinas": null } }
+
+### ---------- Login do governo (404 enquanto não houver credencial) ----------
+GET {{base}}/oficial/entrar
+
+### Ligar a própria conta: a senha confirma, e o endereço usa o passe devolvido
+POST {{base}}/oficial/ligar
+Content-Type: {{json}}
+
+{ "senha": "SENHA-ATUAL" }
+
+###
+GET {{base}}/oficial/ligar?passe=PASSE
+
+### Desligar a própria conta
+DELETE {{base}}/oficial
+
 ### ---------- Arquivos ----------
-# Tipos: entrega, ensaio, lote, oficina, receita, prototipo e, só para a coordenação, ofertante e receptor
+# Tipos: entrega, ensaio, lote, oficina, receita, prototipo, parada, custo e, só para a coordenação, ofertante e receptor
 GET {{base}}/equipe/anexos/lote/1?caderno=teste
 
 ### Enviar foto ou PDF de até 10 MB

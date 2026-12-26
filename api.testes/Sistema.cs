@@ -13,7 +13,7 @@ namespace RedeSolidaria.Testes;
 /// <summary>O sistema inteiro, com um banco temporário só dele.</summary>
 public sealed class Sistema : WebApplicationFactory<Program>
 {
-    public const string Codigo = "ABCD1234";
+    public const string Codigo = "ABCD1234", SenhaCoord = "abacate-lilas-ponte-1", SenhaEquipe = "girafa-lilas-ponte-2", SenhaReceptor = "melancia-lilas-ponte-3";
     private readonly string _pasta = Directory.CreateTempSubdirectory("rede-").FullName;
     private readonly Dictionary<string, HttpClient> _pessoas = [];
     private int _n;
@@ -22,10 +22,13 @@ public sealed class Sistema : WebApplicationFactory<Program>
     public static string Hoje => new Relogio(TimeProvider.System).Hoje.ToString("yyyy-MM-dd");
     public static DateTimeOffset Futuro => DateTimeOffset.UtcNow.AddDays(2);
 
-    protected override void ConfigureWebHost(IWebHostBuilder b) => b.UseSetting("PastaDados", _pasta).UseSetting("CodigoInicial", Codigo);
+    protected override void ConfigureWebHost(IWebHostBuilder b) => Mais(b.UseSetting("PastaDados", _pasta).UseSetting("CodigoInicial", Codigo));
+
+    /// <summary>Configuração a mais, para testes que precisam dela.</summary>
+    public Action<IWebHostBuilder> Mais { get; init; } = _ => { };
 
     /// <summary>Cada pessoa tem seu próprio navegador (cookies separados).</summary>
-    public HttpClient Como(string pessoa) => _pessoas.TryGetValue(pessoa, out var c) ? c : _pessoas[pessoa] = CreateClient();
+    public HttpClient Como(string pessoa) => _pessoas.TryGetValue(pessoa, out var c) ? c : _pessoas[pessoa] = CreateClient(new() { AllowAutoRedirect = false });
 
     public async Task<JsonElement> Ok(string pessoa, string metodo, string rota, object? corpo = null)
     {
@@ -47,15 +50,16 @@ public sealed class Sistema : WebApplicationFactory<Program>
         Como(pessoa).SendAsync(new HttpRequestMessage(new(metodo), $"/api{rota}") { Content = metodo == "GET" ? null : JsonContent.Create(corpo ?? new { }) });
 
     /// <summary>Coordenação e equipe com acesso; operação real liberada quando pedido.</summary>
-    public async Task<Sistema> Pronto(bool real)
+    public async Task<Sistema> Pronto(bool real, bool contato = true)
     {
-        await Ok("coord", "POST", "/configuracao", new { codigo = Codigo, nome = "Coord", email = "c@t.test", senha = "senha-de-teste-1" });
-        await Ok("coord", "POST", "/equipe/usuarios", new { nome = "Equipe", email = "e@t.test", senha = "senha-de-teste-2", perfil = "equipe" });
-        await Ok("equipe", "POST", "/sessao", new { email = "E@t.test ", senha = "senha-de-teste-2" });
+        await Ok("coord", "POST", "/configuracao", new { codigo = Codigo, nome = "Coord", email = "c@t.test", senha = SenhaCoord });
+        await Ok("coord", "POST", "/equipe/usuarios", new { nome = "Equipe", email = "e@t.test", senha = SenhaEquipe, perfil = "equipe" });
+        await Ok("equipe", "POST", "/sessao", new { email = "E@t.test ", senha = SenhaEquipe });
+        if (contato) await Ok("coord", "PUT", "/equipe/contato", new { contato = "privacidade@t.test" });
         if (!real) return this;
-        await Ok("coord", "PUT", "/equipe/contato", new { contato = "privacidade@t.test" });
         foreach (var id in new[] { "autorizacao", "pop_triagem", "termo_dados", "teste_fluxo" })
             await Ok("coord", "PUT", $"/equipe/entregas/{id}", new { situacao = "concluida", evidencia = "pasta", concluidaEm = Hoje });
+        await Ok("coord", "POST", "/equipe/pendencias", new { titulo = "Conferir a lista", situacao = "dispensada", decisao = "Só para os testes", resolvidaEm = Hoje });
         await Ok("coord", "PUT", "/equipe/modo", new { modo = "real" });
         return this;
     }
@@ -88,8 +92,8 @@ public sealed class Sistema : WebApplicationFactory<Program>
     public async Task<int> Receptor(string pessoa)
     {
         var id = (await Ok("coord", "POST", "/equipe/receptores", new { nome = $"Inst {pessoa}", rtNome = "Nutri", rtRegistro = "CRN 1", anuenciaEm = Hoje, anuenciaEvidencia = "termo" })).GetProperty("id").GetInt32();
-        await Ok("coord", "POST", "/equipe/usuarios", new { nome = pessoa, email = $"{pessoa}@t.test", senha = "senha-de-teste-3", perfil = "receptor", receptorId = id });
-        await Ok(pessoa, "POST", "/sessao", new { email = $"{pessoa}@t.test", senha = "senha-de-teste-3" });
+        await Ok("coord", "POST", "/equipe/usuarios", new { nome = pessoa, email = $"{pessoa}@t.test", senha = SenhaReceptor, perfil = "receptor", receptorId = id });
+        await Ok(pessoa, "POST", "/sessao", new { email = $"{pessoa}@t.test", senha = SenhaReceptor });
         return id;
     }
 
@@ -98,6 +102,34 @@ public sealed class Sistema : WebApplicationFactory<Program>
 
     public async Task<double> Indicador(string id) => (await Ok("equipe", "GET", "/equipe/painel?caderno=oficial")).GetProperty("indicadores").EnumerateArray()
         .Single(i => i.GetProperty("id").GetString() == id).GetProperty("realizado").GetDouble();
+
+    /// <summary>Uma pessoa na lista da oficina, incluída pela equipe. Devolve o número da inscrição.</summary>
+    public async Task<int> Incluir(int oficina, string nome) =>
+        (await Ok("equipe", "POST", $"/equipe/oficinas/{oficina}/inscricoes", new { nome, menor = false, consentimento = true })).GetProperty("id").GetInt32();
+
+    /// <summary>Tudo o que está gravado no disco, para procurar o que deveria ter sumido.</summary>
+    public string NoDisco()
+    {
+        // O banco junta e apaga o arquivo -wal quando a última conexão fecha. Se isso acontecer no meio da leitura, lê tudo de novo.
+        for (var vez = 1; ; vez++)
+        {
+            try { return LerDisco(); }
+            catch (FileNotFoundException) when (vez < 5) { }
+        }
+    }
+
+    private string LerDisco()
+    {
+        var t = new System.Text.StringBuilder();
+        foreach (var arquivo in Directory.GetFiles(_pasta, "*.db*"))
+        {
+            using var f = File.Open(arquivo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var m = new MemoryStream();
+            f.CopyTo(m);
+            t.Append(System.Text.Encoding.Latin1.GetString(m.ToArray()));
+        }
+        return t.ToString();
+    }
 
     public T NoBanco<T>(Func<Banco, T> f)
     {

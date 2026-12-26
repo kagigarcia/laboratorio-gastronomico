@@ -2,23 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import { Clock, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { consultas, pedir, trocarCaderno, useAcao, useSite } from '../api.ts';
+import { consultas, pedir, sair, useAcao, useSite } from '../api.ts';
 import { desenhoDe, Horti } from '../desenhos.tsx';
 import { dia, kg, kgParaCampo, lerKg, quando } from '../formato.ts';
-import type { AreaReceptor, LoteReceptor } from '../tipos.ts';
+import type { AreaReceptor, LoteReceptor, Sessao } from '../tipos.ts';
+import { ContaOficial } from '../oficial.tsx';
+import { EscolherSenha, TrocarSenha } from '../senha.tsx';
 import { avisar, Balanca, Confirmar, Enviar, Esperar, Janela, Selo, Texto, useForm, Vazio } from '../ui.tsx';
-
-export async function sair() {
-  await pedir('DELETE', '/api/sessao');
-  trocarCaderno(null);
-  consultas.removeQueries({ queryKey: ['equipe'] });
-  consultas.removeQueries({ queryKey: ['receptor'] });
-  await consultas.invalidateQueries({ queryKey: ['site'] });
-}
 
 export function Receber() {
   const site = useSite();
-  return <div className="pagina pilha larga"><Esperar q={site}>{(s) => (s.usuario?.perfil === 'receptor' ? <Area /> : <Convite contato={s.contato} />)}</Esperar></div>;
+  const u = site.data?.usuario;
+  if (u?.perfil === 'receptor' && u.senhaProvisoria) return <EscolherSenha u={u} />;
+  return <div className="pagina pilha larga"><Esperar q={site}>{(s) => (s.usuario?.perfil === 'receptor' ? <Area u={s.usuario} /> : <Convite contato={s.privacidade.contato} />)}</Esperar></div>;
 }
 
 function Convite({ contato }: { contato: string | null }) {
@@ -30,7 +26,7 @@ function Convite({ contato }: { contato: string | null }) {
   </>;
 }
 
-function Area() {
+function Area({ u }: { u: Sessao }) {
   const q = useQuery({ queryKey: ['receptor'], queryFn: () => pedir<AreaReceptor>('GET', '/api/receptor'), refetchInterval: 30_000 });
   const [confirmar, setConfirmar] = useState<LoteReceptor | null>(null);
   const [desistir, setDesistir] = useState<LoteReceptor | null>(null);
@@ -42,7 +38,9 @@ function Area() {
     {r.reservados.length > 0 && <section className="pilha"><h2>Para retirar</h2><div className="grade">{r.reservados.map((l) => <Lote key={l.id} l={l} destaque><div className="linha"><button className="botao" onClick={() => setConfirmar(l)}>Já retirei</button><button className="elo" onClick={() => setDesistir(l)}>Desistir</button></div></Lote>)}</div></section>}
     <section className="pilha"><h2>Disponíveis agora</h2>{r.disponiveis.length === 0 ? <Vazio titulo="Nada disponível no momento" figura={<Horti tipo="caixote" />}><p>A lista se atualiza sozinha quando um lote passa na triagem.</p></Vazio>
       : <div className="grade">{r.disponiveis.map((l) => <Lote key={l.id} l={l}><button className="botao" disabled={reservar.isPending} onClick={() => reservar.mutate(l, { onSuccess: () => avisar(`${l.alimento} reservado para vocês.`) })}>Reservar</button></Lote>)}</div>}</section>
+    <ContaOficial />
     {r.recebidos.length > 0 && <section className="pilha"><h2>Já recebidos</h2><ul className="lista">{r.recebidos.map((l) => <li key={l.id}><Horti tipo={desenhoDe(l.alimento)} /><div><strong>{l.alimento}, {kg(l.entregueG)}</strong><span>{l.codigo}, em {dia(l.confirmadoEm)}</span></div><Selo tom="verde">Confirmado</Selo></li>)}</ul></section>}
+    <TrocarSenha u={u} />
     {confirmar && <ConfirmarPeso l={confirmar} aoFechar={() => setConfirmar(null)} />}
     {desistir && <Confirmar titulo="Desistir desta reserva?" texto={<p>{desistir.alimento} volta para a lista e outra instituição pode reservar.</p>} botao="Desistir da reserva" aoFechar={() => setDesistir(null)} acao={async () => { await pedir('DELETE', `/api/receptor/lotes/${desistir.id}/reserva`); await consultas.invalidateQueries({ queryKey: ['receptor'] }); }} />}
   </>}</Esperar>;

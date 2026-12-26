@@ -10,7 +10,7 @@ public class AcessoTestes
     public async Task Primeiro_acesso_exige_codigo_e_so_funciona_uma_vez()
     {
         await using var s = new Sistema();
-        var dados = new { nome = "C", email = "c@t.test", senha = "senha-de-teste-1" };
+        var dados = new { nome = "C", email = "c@t.test", senha = SenhaCoord };
         await s.Falha(HttpStatusCode.Forbidden, "Código", "x", "POST", "/configuracao", new { dados.nome, dados.email, dados.senha, codigo = "errado" });
         await s.Ok("x", "POST", "/configuracao", new { dados.nome, dados.email, dados.senha, codigo = Codigo });
         await s.Falha(HttpStatusCode.Forbidden, "já foi", "y", "POST", "/configuracao", new { dados.nome, dados.email, dados.senha, codigo = Codigo });
@@ -50,9 +50,9 @@ public class AcessoTestes
     public async Task Trocar_senha_mantem_quem_trocou_e_derruba_os_outros()
     {
         await using var s = await new Sistema().Pronto(real: false);
-        await s.Ok("outro-navegador", "POST", "/sessao", new { email = "e@t.test", senha = "senha-de-teste-2" });
-        await s.Falha(HttpStatusCode.BadRequest, "não confere", "equipe", "PUT", "/sessao/senha", new { atual = "x", nova = "senha-nova-123" });
-        await s.Ok("equipe", "PUT", "/sessao/senha", new { atual = "senha-de-teste-2", nova = "senha-nova-123" });
+        await s.Ok("outro-navegador", "POST", "/sessao", new { email = "e@t.test", senha = SenhaEquipe });
+        await s.Falha(HttpStatusCode.BadRequest, "não confere", "equipe", "PUT", "/sessao/senha", new { atual = "x", nova = "pipoca-azul-janela" });
+        await s.Ok("equipe", "PUT", "/sessao/senha", new { atual = SenhaEquipe, nova = "pipoca-azul-janela" });
         await s.Ok("equipe", "GET", "/equipe/painel");
         await s.Falha(HttpStatusCode.Unauthorized, "acesso", "outro-navegador", "GET", "/equipe/painel");
     }
@@ -62,13 +62,13 @@ public class AcessoTestes
     {
         await using var s = await new Sistema().Pronto(real: false);
         for (var i = 0; i < 8; i++) await s.Falha(HttpStatusCode.Unauthorized, "incorretos", "z", "POST", "/sessao", new { email = "c@t.test", senha = "errada" });
-        await s.Falha(HttpStatusCode.TooManyRequests, "Muitas", "z", "POST", "/sessao", new { email = "c@t.test", senha = "senha-de-teste-1" });
+        await s.Falha(HttpStatusCode.TooManyRequests, "Muitas", "z", "POST", "/sessao", new { email = "c@t.test", senha = SenhaCoord });
     }
 
     [Fact]
     public async Task Dados_ilegiveis_recebem_mensagem_clara()
     {
-        await using var s = new Sistema();
+        await using var s = await new Sistema().Pronto(real: false);
         await s.Falha(HttpStatusCode.BadRequest, "não puderam ser lidos", "x", "POST", "/ofertas", new { quantidadeG = "muito" });
         await s.Falha(HttpStatusCode.BadRequest, "não puderam ser lidos", "x", "POST", "/ofertas", new { condicao = "estragado" });
     }
@@ -79,10 +79,11 @@ public class CadernoTestes
     [Fact]
     public async Task Operacao_real_so_abre_depois_das_entregas_de_seguranca()
     {
-        await using var s = await new Sistema().Pronto(real: false);
+        await using var s = await new Sistema().Pronto(real: false, contato: false);
         await s.Falha(HttpStatusCode.BadRequest, "aviso de privacidade", "coord", "PUT", "/equipe/modo", new { modo = "real" });
-        await s.Ok("coord", "PUT", "/equipe/contato", new { contato = "p@t.test" });
+        await s.Ok("coord", "PUT", "/equipe/contato", new { contato = "pessoa@t.test" });
         await s.Falha(HttpStatusCode.BadRequest, "conclua", "coord", "PUT", "/equipe/modo", new { modo = "real" });
+        await s.Falha(HttpStatusCode.BadRequest, "Montar a lista em Projeto > Pendências", "coord", "PUT", "/equipe/modo", new { modo = "real" });
         await s.Falha(HttpStatusCode.BadRequest, "evidência", "coord", "PUT", "/equipe/entregas/termo_dados", new { situacao = "concluida", concluidaEm = Hoje });
         await s.Falha(HttpStatusCode.Forbidden, "coordenação", "equipe", "PUT", "/equipe/entregas/termo_dados", new { situacao = "andamento" });
     }
@@ -253,8 +254,12 @@ public class GestaoTestes
             var id = (await s.Ok("equipe", "POST", "/equipe/oficinas", dados)).GetProperty("id").GetInt32();
             await s.Falha(HttpStatusCode.BadRequest, "presença", "equipe", "PUT", $"/equipe/oficinas/{id}", new { dados.titulo, dados.data, situacao = "realizada" });
             List<int> ids = [];
-            foreach (var nome in nomes) ids.Add((await s.Ok("p", "POST", $"/oficinas/{id}/inscricoes", new { nome, contato = "a@b.test", consentimento = true })).GetProperty("id").GetInt32());
-            await s.Falha(HttpStatusCode.Conflict, "Já existe", "p", "POST", $"/oficinas/{id}/inscricoes", new { nome = nomes[0].ToUpperInvariant(), contato = "a@b.test", consentimento = true });
+            foreach (var nome in nomes) ids.Add(await s.Incluir(id, nome));
+            var repetido = new { nome = nomes[0].ToUpperInvariant(), contato = "a@b.test", menor = false, consentimento = true };
+            await s.Falha(HttpStatusCode.Conflict, "Já existe", "equipe", "POST", $"/equipe/oficinas/{id}/inscricoes", repetido);
+            // No site, a resposta para um nome repetido é a mesma de um nome novo.
+            Assert.Equal((await s.Ok("p", "POST", $"/oficinas/{id}/inscricoes", repetido)).ToString(), (await s.Ok("p", "POST", $"/oficinas/{id}/inscricoes", new { nome = $"Nova {nomes[1]}", contato = "c@d.test", menor = false, consentimento = true })).ToString());
+            Assert.Equal(3, s.NoBanco(db => db.Inscricoes.Count(i => i.OficinaId == id)));
             await s.Ok("equipe", "PUT", $"/equipe/oficinas/{id}/presenca", new { presentes = ids });
         }
         await Oficina("José da Silva", "Ana Souza");
@@ -271,6 +276,44 @@ public class GestaoTestes
         await s.Falha(HttpStatusCode.Conflict, "mês", "coord", "POST", "/equipe/publicacoes");
         var painel = (await s.Ok("p", "GET", "/site")).GetProperty("painel");
         Assert.All(painel.EnumerateObject(), p => Assert.True(p.Value.ValueKind is JsonValueKind.Number || p.Name is "mes" or "publicadaEm"));
+    }
+
+    [Fact]
+    public async Task Equipe_aumenta_a_meta_sem_mudar_a_da_proposta_e_ve_o_dia_em_que_bateu()
+    {
+        await using var s = await new Sistema().Pronto(real: true);
+        async Task<JsonElement> Massa() => (await s.Ok("equipe", "GET", "/equipe/painel")).GetProperty("indicadores").EnumerateArray().Single(i => i.GetProperty("id").GetString() == "massa");
+        async Task<string> Marcos(string pessoa, string rota) => string.Join(' ', (await s.Ok(pessoa, "GET", rota)).GetProperty("marcos").EnumerateArray().Select(m => $"{m.GetProperty("kg")}{(m.GetProperty("em").ValueKind == JsonValueKind.Null ? "" : "*")}"));
+
+        Assert.Equal("25 50 75 100", await Marcos("equipe", "/equipe/painel"));
+        await s.Falha(HttpStatusCode.Forbidden, "perfil", "equipe", "PUT", "/equipe/metas", new { metas = new { massa = 150 } });
+        await s.Falha(HttpStatusCode.BadRequest, "a proposta aprovada prevê 100", "coord", "PUT", "/equipe/metas", new { metas = new { massa = 90 } });
+        await s.Falha(HttpStatusCode.BadRequest, "grande demais", "coord", "PUT", "/equipe/metas", new { metas = new { massa = 100_001 } });
+        await s.Falha(HttpStatusCode.BadRequest, "não pode ser mudada", "coord", "PUT", "/equipe/metas", new { metas = new { ebook = 5 } });
+        await s.Ok("coord", "PUT", "/equipe/metas", new { metas = new { massa = 150, pessoas = 30 } });
+
+        var receptor = await s.Receptor("inst");
+        foreach (var g in new[] { 60_000, 45_000 })
+        {
+            var id = await s.LoteTriado(g, "doacao");
+            await s.Ok("inst", "POST", $"/receptor/lotes/{id}/reserva");
+            await s.Ok("inst", "POST", $"/receptor/lotes/{id}/confirmacao", new { recebidoG = g, comprovante = "termo" });
+        }
+        var m = await Massa();
+        Assert.Equal((100, 150, Hoje), (m.GetProperty("previsto").GetInt32(), m.GetProperty("alvo").GetInt32(), m.GetProperty("batidaEm").GetString()));
+        Assert.Equal(JsonValueKind.Null, m.GetProperty("alvoEm").ValueKind);
+        Assert.Equal("50* 100* 150", await Marcos("equipe", "/equipe/painel"));
+
+        // O site só conhece o que já foi publicado; o relatório final presta contas com a proposta.
+        Assert.Equal("", await Marcos("p", "/site"));
+        await s.Ok("coord", "POST", "/equipe/publicacoes");
+        Assert.Equal("50* 100* 150", await Marcos("p", "/site"));
+        var projeto = (await s.Ok("p", "GET", "/site")).GetProperty("projeto");
+        Assert.Equal((100, 150, 30), (projeto.GetProperty("metaKg").GetInt32(), projeto.GetProperty("alvos").GetProperty("massa").GetInt32(), projeto.GetProperty("alvos").GetProperty("pessoas").GetInt32()));
+
+        Assert.Contains(s.NoBanco(b => b.Auditoria.Select(a => a.Alvo).ToList()), a => a == "quilos de alimento de 100 para 150");
+        await s.Ok("coord", "PUT", "/equipe/metas", new { metas = new { massa = (int?)null } });
+        Assert.Equal(JsonValueKind.Null, (await Massa()).GetProperty("alvo").ValueKind);
     }
 
     [Fact]

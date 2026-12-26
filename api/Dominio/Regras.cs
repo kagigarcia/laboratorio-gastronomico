@@ -22,10 +22,13 @@ public static partial class Regras
 
     public static string? Opcional(string? valor, string campo, string rotulo, int max = 200)
     {
-        var t = valor?.Trim();
+        // Letras invisíveis permitiriam repetir um nome ou deixar um campo vazio parecendo preenchido.
+        var t = valor is null ? null : string.Concat(valor.Where(c => c is '\n' or '\t' || !Invisivel(c))).Trim();
         if (string.IsNullOrEmpty(t)) return null;
         return t.Length <= max ? t : throw new RegraException($"{rotulo}: use no máximo {max} caracteres.", campo: campo);
     }
+
+    private static bool Invisivel(char c) => char.IsControl(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator || c == '\u3164';
 
     public static T Escolha<T>(T? valor, string campo, string rotulo) where T : struct, Enum =>
         valor is { } v && Enum.IsDefined(v) ? v : throw new RegraException($"{rotulo}: escolha uma opção.", campo: campo);
@@ -72,11 +75,11 @@ public static partial class Regras
         return digitos.Length is 12 or 13 && digitos.StartsWith("55", StringComparison.Ordinal) ? digitos[2..] : digitos;
     }
 
-    public static string Contato(string? valor)
+    public static string Contato(string? valor, string campo = "contato", string rotulo = "Contato")
     {
-        var t = Texto(valor, "contato", "Contato", 120);
+        var t = Texto(valor, campo, rotulo, 120);
         var valido = t.Contains('@') ? Email().IsMatch(t) : ChaveContato(t).Length is 10 or 11;
-        return valido ? t : throw new RegraException("Informe um telefone com DDD ou um e-mail.", campo: "contato");
+        return valido ? t : throw new RegraException($"{rotulo}: informe um telefone com DDD ou um e-mail.", campo: campo);
     }
 
     public static bool EmailValido(string email) => Email().IsMatch(email);
@@ -156,7 +159,7 @@ public static partial class Regras
     {
         var ultimo = (nome ?? "").Split('/', '\\')[^1];
         var ponto = ultimo.LastIndexOf('.');
-        var limpo = string.Concat((ponto > 0 ? ultimo[..ponto] : ultimo).Where(c => !char.IsControl(c) && CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.Format && !"<>:\"|?*".Contains(c))).Trim();
+        var limpo = string.Concat((ponto > 0 ? ultimo[..ponto] : ultimo).Where(c => !Invisivel(c) && !"<>:\"|?*".Contains(c))).Trim();
         if (limpo.Length > 80) limpo = limpo[..80].Trim();
         return (limpo.Length == 0 ? "arquivo" : limpo) + extensao;
     }
@@ -172,5 +175,6 @@ public static partial class Regras
     }
 
     [GeneratedRegex(@"\s+")] private static partial Regex Espacos();
-    [GeneratedRegex(@"^[^\s@]+@[^\s@]+\.[^\s@]+$")] private static partial Regex Email();
+    // Sem ? & = , ; % e aspas: em um link de e-mail, eles acrescentariam destinatários ou texto.
+    [GeneratedRegex(@"^[\p{L}\p{N}.!#$'*+/^_`{|}~-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+$")] private static partial Regex Email();
 }

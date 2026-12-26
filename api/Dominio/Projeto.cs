@@ -7,35 +7,64 @@ public sealed record FamiliaInfo(string Nome, string Risco, string Controle, str
 
 /// <param name="Libera">Precisa estar concluída antes de a Rede sair do modo de demonstração.</param>
 /// <param name="Publica">Quando concluída com um link, aparece no site.</param>
-public sealed record Entrega(string Id, string Titulo, int Prazo, int Linha, bool Libera = false, bool Publica = false);
+/// <param name="Dica">O que a evidência precisa trazer.</param>
+public sealed record Entrega(string Id, string Titulo, int Prazo, int Linha, bool Libera = false, bool Publica = false, string? Dica = null);
 
-/// <summary>Números, prazos e textos da proposta enviada. M01 = dezembro de 2026; M12 = novembro de 2027.</summary>
+/// <summary>Meta em número que a equipe pode aumentar. O valor da proposta não muda: é com ele que o relatório final presta contas.</summary>
+public sealed record MetaAjustavel(string Nome, int Proposta);
+
+/// <summary>Números, prazos e textos da proposta aprovada. Os prazos vão de M01 a M12, contados do mês de início.</summary>
 public static class Projeto
 {
     public const string Nome = "Laboratório de Gastronomia Criativa: Upcycling Alimentar, Rede Solidária e Turismo Cultural Capixaba";
     public const string Instituicao = "CEET Vasco Coutinho";
     public const string Programa = "Programa Centro Técnico Criativo (CTC) 2026/2027 · Eixo 2";
-    public static readonly string[] Equipe = ["Lais Pagung Ribeiro", "Luana Evelyn Rosa de Sousa"];
 
     public const int MetaKg = 100;
     public const int MetaOperacoes = 8;
     public const int MetaPessoas = 30;
+    public static readonly IReadOnlyDictionary<string, MetaAjustavel> Ajustaveis = new Dictionary<string, MetaAjustavel>
+    {
+        ["massa"] = new("Quilos de alimento", MetaKg),
+        ["operacoes"] = new("Triagens", MetaOperacoes),
+        ["rodadas"] = new("Ensaios", 10),
+        ["prototipos"] = new("Protótipos", 5),
+        ["oficinas"] = new("Oficinas", 2),
+        ["pessoas"] = new("Pessoas nas oficinas", MetaPessoas),
+        ["estudantes"] = new("Estudantes", 6),
+    };
+
+    /// <summary>Pontos do caminho até a meta de quilos: no máximo seis, sempre com os 100 kg da proposta e a meta da equipe.</summary>
+    public static IReadOnlyList<int> Marcos(int alvo)
+    {
+        var passo = 25;
+        while (alvo > passo * 5) passo *= 2;
+        return [.. Enumerable.Range(1, alvo / passo).Select(i => i * passo).Append(MetaKg).Append(alvo).Distinct().Order()];
+    }
+
+    /// <summary>Horas, a partir do horário da oficina, para lançar no sistema o que foi feito no papel.</summary>
+    public const int HorasParaLancar = 72;
+    /// <summary>Data do texto do aviso de privacidade (web/src/publico/Privacidade.tsx). Mudou o texto, mude a data: ela fica guardada com cada autorização.</summary>
+    public const string VersaoAviso = "2026-12-26";
+    /// <summary>Partes do aviso em que a escola pode escrever, para cada público, por que a lei permite e até quando guarda.</summary>
+    public static readonly IReadOnlyList<string> Publicos = ["doador", "oficina", "menor", "receita", "estudante", "instituicao", "quem-faz", "equipe"];
     public const double PhMaximo = 4.5;
     public const double UmidadeMaxima = 10;
     public const double AtividadeAguaMaxima = 0.60;
 
-    private static readonly DateOnly Inicio = new(2026, 12, 1);
+    /// <summary>Mês de início enquanto a coordenação não escolhe outro em Ajustes.</summary>
+    public static readonly DateOnly InicioPadrao = new(2027, 1, 1);
     private static readonly string[] Rotulos = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-    public static readonly IReadOnlyList<Mes> Meses = [.. Enumerable.Range(0, 12).Select(i =>
+    public static IReadOnlyList<Mes> Meses(DateOnly inicio) => [.. Enumerable.Range(0, 12).Select(i =>
     {
-        var d = Inicio.AddMonths(i);
+        var d = inicio.AddMonths(i);
         return new Mes($"M{i + 1:00}", Rotulos[d.Month - 1], d.Year, d.Month);
     })];
 
     /// <summary>Mês do projeto (1 a 12); 0 antes do início e 13 depois do fim.</summary>
-    public static int MesDe(DateOnly data) =>
-        Math.Clamp((data.Year - Inicio.Year) * 12 + data.Month - Inicio.Month + 1, 0, 13);
+    public static int MesDe(DateOnly data, DateOnly inicio) =>
+        Math.Clamp((data.Year - inicio.Year) * 12 + data.Month - inicio.Month + 1, 0, 13);
 
     public static readonly IReadOnlyList<LinhaCronograma> Cronograma =
     [
@@ -66,7 +95,8 @@ public static class Projeto
         new("inventario", "Inventário de espaço, equipamentos e materiais", 2, 1),
         new("pop_triagem", "Procedimento operacional de triagem e ficha de recebimento", 3, 3, Libera: true),
         new("matriz_riscos", "Matriz de riscos", 3, 3),
-        new("termo_dados", "Termo de acesso aos dados assinado pela equipe", 5, 4, Libera: true),
+        new("termo_dados", "Termo de acesso aos dados assinado pela equipe", 5, 4, Libera: true,
+            Dica: "Junte as folhas de proteção de dados, conferidas com o encarregado da SECTI: usos dos dados, o que fazer em um vazamento e riscos. Os rascunhos estão na pasta docs/privacidade do projeto; as versões assinadas podem ficar em Projeto > Pendências."),
         new("teste_fluxo", "Teste do fluxo com dados simulados, validado pela equipe", 5, 4, Libera: true),
         new("piloto_digital", "Piloto digital testado e documentado (guia de uso)", 5, 4),
         new("relatorio_testes", "Relatório de testes dos ensaios", 8, 6),

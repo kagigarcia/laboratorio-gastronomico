@@ -6,7 +6,7 @@ namespace RedeSolidaria.Contratos;
 public sealed record OfertaResponse(
     int Id, string Protocolo, string Alimento, int QuantidadeG, Condicao Condicao, DateTimeOffset RetirarAte, bool Vencida, string? Local, string? Nome,
     string? Contato, SituacaoOferta Situacao, string? Motivo, DateTimeOffset CriadaEm, int? OfertanteId, string? OfertanteCodigo, bool OfertanteComAnuencia, string? LoteCodigo,
-    IReadOnlyList<string> Produtos);
+    IReadOnlyList<string> Produtos, bool EmPapel, string? VersaoAviso);
 
 /// <summary>Pesagem na chegada do alimento.</summary>
 public sealed record ReceberOfertaRequest
@@ -20,6 +20,13 @@ public sealed record ReceberOfertaRequest
 
 /// <summary>Um produto da caixa, pesado separado.</summary>
 public sealed record ProdutoRecebidoRequest(string? Alimento, int? RecebidoG);
+
+/// <summary>Nome, contato e local corrigidos de uma oferta que ainda não foi tratada.</summary>
+public sealed record CorrigirOfertaRequest(string? Nome, string? Contato, string? Local);
+
+/// <summary>O que aconteceu com os dados de quem ofereceu, depois da recusa.</summary>
+/// <param name="CadastroContinua">Quem ofereceu já é um parceiro com termo, lote ou outra oferta aberta: o cadastro não foi apagado.</param>
+public sealed record OfertaRecusadaResponse(bool CadastroContinua);
 
 /// <summary>Motivo escrito pela equipe.</summary>
 public sealed record MotivoRequest(string? Motivo);
@@ -78,9 +85,11 @@ public sealed record OfertanteResponse(
     int Id, string Codigo, string? Tipo, DateOnly? AnuenciaEm, bool Ativo, int Lotes, string? Nome, string? Contato, string? Local, string? AnuenciaEvidencia);
 
 /// <summary>Instituição receptora. Dados de identificação só aparecem para a coordenação.</summary>
+/// <param name="Acessos">Pessoas da instituição que ainda conseguem entrar no sistema.</param>
+/// <param name="Reservados">Lotes reservados, esperando retirada.</param>
 public sealed record ReceptorResponse(
     int Id, string Codigo, string? Capacidade, DateOnly? AnuenciaEm, bool Apto, bool Ativo, string? Nome, string? Contato, string? RtNome,
-    string? RtRegistro, string? AnuenciaEvidencia);
+    string? RtRegistro, string? AnuenciaEvidencia, int Acessos, int Reservados);
 
 /// <summary>Parceiros do caderno atual.</summary>
 public sealed record ParceirosResponse(IReadOnlyList<OfertanteResponse> Ofertantes, IReadOnlyList<ReceptorResponse> Receptores);

@@ -48,12 +48,12 @@ public class RegrasTestes
     public void Planilha_neutraliza_formulas(string entrada, string saida) => Assert.Equal(saida, Regras.CelulaCsv(entrada));
 
     [Theory]
-    [InlineData(2026, 11, 0)]
-    [InlineData(2026, 12, 1)]
-    [InlineData(2027, 4, 5)]
-    [InlineData(2027, 11, 12)]
-    [InlineData(2027, 12, 13)]
-    public void Mes_do_projeto(int ano, int mes, int esperado) => Assert.Equal(esperado, Projeto.MesDe(new(ano, mes, 15)));
+    [InlineData(2026, 12, 0)]
+    [InlineData(2027, 1, 1)]
+    [InlineData(2027, 5, 5)]
+    [InlineData(2027, 12, 12)]
+    [InlineData(2028, 1, 13)]
+    public void Mes_do_projeto(int ano, int mes, int esperado) => Assert.Equal(esperado, Projeto.MesDe(new(ano, mes, 15), Projeto.InicioPadrao));
 
     [Fact]
     public void Peso_aparece_em_quilos_brasileiros() => Assert.Equal("1.012,5 kg", Regras.Kg(1_012_500));

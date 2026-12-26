@@ -1,0 +1,11 @@
+# O GitHub avisa e propõe a atualização quando um pacote usado aqui recebe correção de segurança.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories: [/api, /api.testes]
+    schedule: { interval: monthly }
+    groups: { pacotes: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    groups: { pacotes: { patterns: ["*"] } }

@@ -14,7 +14,14 @@ namespace RedeSolidaria.Testes;
 internal static class Arquivos
 {
     public static readonly byte[] Pdf = [.. "%PDF-1.7 teste"u8];
-    public static readonly byte[] Foto = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
+    private static readonly byte[] Corpo =
+    [
+        0xFF, 0xE0, 0, 16, .. "JFIF\0"u8, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xFF, 0, 0x34, 0xFF, 0xD9,
+    ];
+    /// <summary>Uma foto de um ponto só, sem nada escondido.</summary>
+    public static readonly byte[] Foto = [0xFF, 0xD8, .. Corpo];
+    /// <summary>A mesma foto como sai do celular: lugar, data e um vídeo depois do fim.</summary>
+    public static readonly byte[] FotoDoCelular = [0xFF, 0xD8, 0xFF, 0xE1, 0, 22, .. "Exif\0\0GPS-20.3,-40.2"u8, .. Corpo, .. "video escondido"u8];
 
     public static async Task<(HttpStatusCode Status, JsonElement Corpo)> Anexar(this Sistema s, string pessoa, string alvo, byte[] bytes, string nome = "termo.pdf", string? origem = null)
     {
@@ -36,7 +43,7 @@ public class ApagarDadosTestes
         async Task<(int Oficina, int Pessoa)> Oficina(bool presente, params string[] outros)
         {
             var id = (await s.Ok("equipe", "POST", "/equipe/oficinas", new { titulo = "Oficina", data = DateTimeOffset.UtcNow.AddMinutes(-1), situacao = "aberta" })).GetProperty("id").GetInt32();
-            async Task<int> Incluir(string nome) => (await s.Ok("equipe", "POST", $"/equipe/oficinas/{id}/inscricoes", new { nome, contato = "a@b.test", menor = true, responsavel = "Mãe Zulmira", consentimento = true })).GetProperty("id").GetInt32();
+            async Task<int> Incluir(string nome) => (await s.Ok("equipe", "POST", $"/equipe/oficinas/{id}/inscricoes", new { nome, contato = "a@b.test", menor = true, responsavel = "Mãe Zulmira", contatoResponsavel = "27 99999-0000", consentimento = true })).GetProperty("id").GetInt32();
             var pessoa = await Incluir("Zenilda Rara");
             List<int> presentes = presente ? [pessoa] : [];
             foreach (var o in outros) presentes.Add(await Incluir(o));
@@ -54,7 +61,8 @@ public class ApagarDadosTestes
         var tudo = (await s.Ok("coord", "GET", "/equipe/formacao")).ToString() + await s.Ok("coord", "GET", "/equipe/auditoria");
         Assert.DoesNotContain("Zenilda", tudo);
         Assert.Equal(0, s.NoBanco(db => db.Inscricoes.Count(i => i.Nome.Contains("Zenilda") || i.ChaveNome.Contains("zenilda"))));
-        Assert.Equal(2, s.NoBanco(db => db.Inscricoes.Count(i => i.Nome == Regras.DadosApagados && i.Contato == null && i.Responsavel == null)));
+        Assert.Equal(2, s.NoBanco(db => db.Inscricoes.Count(i => i.Nome == Regras.DadosApagados && i.Contato == null && i.Responsavel == null && i.ContatoResponsavel == null)));
+        Assert.DoesNotContain("enilda Rara", s.NoDisco(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, s.NoBanco(db => db.Inscricoes.Count(i => i.OficinaId == faltou)));
     }
 
@@ -143,20 +151,30 @@ public class AvaliacaoTestes
         Assert.DoesNotContain("certa\"", aberto);
         Assert.DoesNotContain("porque", aberto);
         await s.Falha(HttpStatusCode.Conflict, "inscritos", "p", "POST", rota, new { momento = "antes", respostas = NaoSei, preparo = "aindaNao" });
-        foreach (var nome in new[] { "Ana Souza", "Bia Lima" }) await s.Ok("p", "POST", $"/oficinas/{id}/inscricoes", new { nome, contato = "a@b.test", consentimento = true });
+        foreach (var nome in new[] { "Ana Souza", "Bia Lima", "Caio Reis" }) await s.Ok("p", "POST", $"/oficinas/{id}/inscricoes", new { nome, contato = "a@b.test", menor = false, consentimento = true });
 
         await s.Falha(HttpStatusCode.BadRequest, "Pergunta 6", "p", "POST", rota, new { momento = "antes", respostas = NaoSei[..5], preparo = "sim" });
         await s.Falha(HttpStatusCode.BadRequest, "Pergunta 1", "p", "POST", rota, new { momento = "antes", respostas = new[] { 9, 0, 0, 0, 0, 0 }, preparo = "sim" });
         var antes = await s.Ok("p", "POST", rota, new { momento = "antes", respostas = NaoSei, preparo = "aindaNao" });
         Assert.Equal((JsonValueKind.Null, 0), (antes.GetProperty("acertos").ValueKind, antes.GetProperty("correcao").GetArrayLength()));
-        for (var i = 0; i < 2; i++) Assert.Equal(6, (await s.Ok("p", "POST", rota, new { momento = "depois", respostas = Certas, preparo = "sim", comentario = i == 0 ? "Gostei" : null })).GetProperty("acertos").GetInt32());
+        for (var i = 0; i < 3; i++) Assert.Equal(6, (await s.Ok("p", "POST", rota, new { momento = "depois", respostas = Certas, preparo = "sim", comentario = i == 0 ? "Gostei" : null })).GetProperty("acertos").GetInt32());
         await s.Falha(HttpStatusCode.Conflict, "todas as pessoas", "p", "POST", rota, new { momento = "depois", respostas = Certas, preparo = "sim" });
 
-        var r = await s.Ok("equipe", "GET", $"/equipe/oficinas/{id}/avaliacao");
-        Assert.Equal((0d, 6d, 2), (r.GetProperty("antes").GetProperty("media").GetDouble(), r.GetProperty("depois").GetProperty("media").GetDouble(), r.GetProperty("depois").GetProperty("preparados").GetInt32()));
-        Assert.Equal("Gostei", r.GetProperty("comentarios")[0].GetString());
+        // Enquanto o questionário está aberto, só o número de respostas aparece.
+        async Task<JsonElement> Ver() => await s.Ok("equipe", "GET", $"/equipe/oficinas/{id}/avaliacao");
+        var aberta = await Ver();
+        Assert.Equal((3, JsonValueKind.Null, 0), (aberta.GetProperty("depois").GetProperty("respostas").GetInt32(), aberta.GetProperty("depois").GetProperty("media").ValueKind, aberta.GetProperty("comentarios").GetArrayLength()));
         var rel = (await s.Ok("equipe", "POST", "/equipe/relatorios", new { de = Sistema.Hoje, ate = Sistema.Hoje })).GetProperty("id").GetInt32();
-        Assert.Equal(2, (await s.Ok("equipe", "GET", $"/equipe/relatorios/{rel}")).GetProperty("avaliacao").GetProperty("depois").GetProperty("respostas").GetInt32());
+        async Task<JsonElement> NoRelatorio() => (await s.Ok("equipe", "GET", $"/equipe/relatorios/{rel}")).GetProperty("avaliacao");
+        Assert.Equal((0, 1), ((await NoRelatorio()).GetProperty("depois").GetProperty("respostas").GetInt32(), (await NoRelatorio()).GetProperty("foraDaSoma").GetInt32()));
+
+        await s.Ok("equipe", "POST", $"/equipe/oficinas/{id}/avaliacao/encerramento");
+        await s.Falha(HttpStatusCode.Conflict, "já foi encerrado", "p", "POST", rota, new { momento = "antes", respostas = NaoSei, preparo = "sim" });
+        var r = await Ver();
+        // Antes da oficina, só uma pessoa respondeu: a média seria a nota dela.
+        Assert.Equal((JsonValueKind.Null, 6d, 3), (r.GetProperty("antes").GetProperty("media").ValueKind, r.GetProperty("depois").GetProperty("media").GetDouble(), r.GetProperty("depois").GetProperty("preparados").GetInt32()));
+        Assert.Equal("Gostei", r.GetProperty("comentarios")[0].GetString());
+        Assert.Equal(3, (await NoRelatorio()).GetProperty("depois").GetProperty("respostas").GetInt32());
         await s.Falha(HttpStatusCode.Forbidden, "perfil", "equipe", "DELETE", $"/equipe/oficinas/{id}/avaliacao");
         await s.Ok("coord", "DELETE", $"/equipe/oficinas/{id}/avaliacao");
         Assert.Equal(0, s.NoBanco(db => db.Avaliacoes.Count()));
@@ -215,7 +233,7 @@ public class CaixaTestes
 public class ReceitasTestes
 {
     private static object Receita(string titulo, bool publicar = false, string? alergenicos = "nenhum", string tipo = "receita") =>
-        new { tipo, titulo, categoria = "doces", ingredientes = "3 bananas", preparo = "Bata.\nAsse.", alergenicos, autor = "Dona Rara", publicar, consentimento = true };
+        new { tipo, titulo, categoria = "doces", ingredientes = "3 bananas", preparo = "Bata.\nAsse.", alergenicos, autor = "Dona Rara", publicar, autorizado = publicar, consentimento = true };
 
     [Fact]
     public async Task Receita_do_site_passa_pela_equipe_antes_de_aparecer()
@@ -223,6 +241,7 @@ public class ReceitasTestes
         await using var s = await new Sistema().Pronto(real: true);
         await s.Falha(HttpStatusCode.BadRequest, "autorizar", "p", "POST", "/receitas", new { tipo = "dica", titulo = "T", preparo = "P" });
         await s.Ok("p", "POST", "/receitas", Receita("Bolo", alergenicos: null));
+        Assert.DoesNotContain("Bolo", (await s.Ok("coord", "GET", "/equipe/auditoria")).ToString());
         Assert.Equal(0, (await s.Ok("p", "GET", "/site")).GetProperty("receitas").GetArrayLength());
         Assert.Contains((await s.Ok("equipe", "GET", "/equipe/painel")).GetProperty("tarefas").EnumerateArray(), t => t.GetProperty("tipo").GetString() == "receita");
         var id = (await s.Ok("equipe", "GET", "/equipe/receitas"))[0].GetProperty("id").GetInt32();
@@ -302,5 +321,124 @@ public class BancoTestes
         Assert.True(await db.Receitas.CountAsync(r => r.Situacao == SituacaoReceita.Publicada) >= 8);
         Assert.True(await db.Ofertas.AnyAsync(o => o.Alimento == "Caixa com abobrinha, pepino e pimentão"));
         Assert.Equal(6, await db.Avaliacoes.CountAsync());
+        Assert.Equal(4, await db.Paradas.CountAsync(p => p.Publicada));
+        Assert.Equal(9, await db.Notas.CountAsync());
+        Assert.Equal(8, await db.Riscos.CountAsync());
+    }
+}
+
+public class QuemFazTestes
+{
+    [Fact]
+    public async Task So_aparece_no_site_quem_autorizou_e_a_foto_some_junto()
+    {
+        await using var s = await new Sistema().Pronto(real: true);
+        async Task<List<string?>> NoSite() => [.. (await s.Ok("p", "GET", "/quem-faz")).GetProperty("integrantes").EnumerateArray().Select(i => i.GetProperty("nome").GetString())];
+        string[] proponentes = ["Lais Pagung Ribeiro", "Luana Evelyn Rosa de Sousa"];
+        Assert.Equal(proponentes, await NoSite());
+
+        object Pessoa(string nome, bool autorizado, bool publicar, string? link = null) => new { nome, papel = "estagiario", funcao = "Ensaios", autorizadoEm = autorizado ? Sistema.Hoje : null, autorizacaoOnde = "Pasta 1", publicar, link };
+        await s.Falha(HttpStatusCode.Forbidden, "perfil", "equipe", "POST", "/equipe/integrantes", Pessoa("Zilda Rara", true, true));
+        await s.Falha(HttpStatusCode.BadRequest, "autorizado por escrito", "coord", "POST", "/equipe/integrantes", Pessoa("Zilda Rara", false, true));
+        await s.Falha(HttpStatusCode.BadRequest, "https", "coord", "POST", "/equipe/integrantes", Pessoa("Zilda Rara", true, true, "javascript:alert(1)"));
+        var id = (await s.Ok("coord", "POST", "/equipe/integrantes", Pessoa("Zilda Rara", true, false))).GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.Anexar("equipe", $"integrante/{id}", Arquivos.Foto, "a.jpg")).Status);
+        var foto = (await s.Anexar("coord", $"integrante/{id}", Arquivos.Foto, "zilda.jpg")).Corpo.GetProperty("id").GetInt32();
+        Assert.DoesNotContain("Zilda Rara", await NoSite());
+        await s.Falha(HttpStatusCode.NotFound, "não encontrada", "p", "GET", $"/quem-faz/fotos/{foto}");
+
+        await s.Ok("coord", "PUT", $"/equipe/integrantes/{id}", Pessoa("Zilda Rara", true, true));
+        Assert.Contains("Zilda Rara", await NoSite());
+        Assert.Contains("Zilda Rara", (await s.Ok("p", "GET", "/site")).GetProperty("projeto").GetProperty("equipe").ToString());
+        var r = await s.Pedir("p", "GET", $"/quem-faz/fotos/{foto}");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.DoesNotContain("zilda", r.Content.Headers.ToString());
+
+        // Termo de parceiro nunca sai por esta porta, e aqui só entra imagem.
+        var termo = (await s.Ok("coord", "POST", "/equipe/ofertantes", new { nome = "Fulana", contato = "27988887777" })).GetProperty("id").GetInt32();
+        var pdf = (await s.Anexar("coord", $"ofertante/{termo}", Arquivos.Pdf)).Corpo.GetProperty("id").GetInt32();
+        await s.Falha(HttpStatusCode.NotFound, "não encontrada", "p", "GET", $"/quem-faz/fotos/{pdf}");
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await s.Anexar("coord", "marca/projeto", Arquivos.Pdf)).Status);
+        var marca = (await s.Anexar("coord", "marca/projeto", Arquivos.Foto, "marca.jpg")).Corpo.GetProperty("id").GetInt32();
+        Assert.Equal(marca, Assert.Single((await s.Ok("p", "GET", "/quem-faz")).GetProperty("marcas").EnumerateArray()).GetInt32());
+
+        await s.Ok("coord", "DELETE", $"/equipe/integrantes/{id}");
+        await s.Falha(HttpStatusCode.NotFound, "não encontrada", "p", "GET", $"/quem-faz/fotos/{foto}");
+        Assert.Equal(0, s.NoBanco(db => db.Anexos.Count(a => a.Tipo == TipoAnexo.Integrante)));
+        Assert.DoesNotContain("Zilda", (await s.Ok("coord", "GET", "/equipe/auditoria")).ToString());
+    }
+
+    [Fact]
+    public async Task Proponente_se_edita_como_qualquer_pessoa()
+    {
+        await using var s = await new Sistema().Pronto(real: false);
+        async Task<List<JsonElement>> NoSite() => [.. (await s.Ok("p", "GET", "/quem-faz")).GetProperty("integrantes").EnumerateArray()];
+        var p = (await s.Ok("coord", "GET", "/equipe/integrantes")).EnumerateArray().First(i => i.GetProperty("proponente").GetBoolean());
+        var rota = $"/equipe/integrantes/{p.GetProperty("id").GetInt32()}";
+        // Sem autorização, o nome da proposta pública aparece; o resto fica guardado.
+        await s.Ok("coord", "PUT", rota, new { nome = "Laís Pagung Ribeiro", papel = "docente", funcao = "Cozinha", sobre = "Texto", publicar = true });
+        var i = (await NoSite())[0];
+        Assert.Equal(("Laís Pagung Ribeiro", "Cozinha", JsonValueKind.Null), (i.GetProperty("nome").GetString(), i.GetProperty("funcao").GetString(), i.GetProperty("sobre").ValueKind));
+        await s.Falha(HttpStatusCode.BadRequest, "guardada", "coord", "PUT", rota, new { nome = "Laís Pagung Ribeiro", papel = "coordenacao", sobre = "Texto", autorizadoEm = Sistema.Hoje, publicar = true });
+        await s.Ok("coord", "PUT", rota, new { nome = "Laís Pagung Ribeiro", papel = "coordenacao", sobre = "Texto", autorizadoEm = Sistema.Hoje, autorizacaoOnde = "Pasta 1", publicar = true });
+        Assert.Equal("Texto", (await NoSite())[0].GetProperty("sobre").GetString());
+        await s.Ok("coord", "DELETE", rota);
+        Assert.Equal("Luana Evelyn Rosa de Sousa", Assert.Single(await NoSite()).GetProperty("nome").GetString());
+    }
+}
+
+public class RoteiroTestes
+{
+    private static object Parada(bool publicar, string? fontes = "Prefeitura | https://exemplo.test/a", string? pendencia = null, string? credito = null) => new
+    {
+        ingrediente = "Jiló", regiao = "Serra", ondeProduz = "Aqui.", naCozinha = "Refogado.", familia = "conservas", tecnica = "Picles.", cultura = "História.", fontes, pendencia, creditoFoto = credito, publicar,
+    };
+
+    [Fact]
+    public async Task Parada_so_vai_para_o_site_com_fonte_e_sem_pendencia()
+    {
+        await using var s = await new Sistema().Pronto(real: false);
+        async Task<List<JsonElement>> NoSite() => [.. (await s.Ok("p", "GET", "/roteiro")).EnumerateArray()];
+        await s.Ok("equipe", "POST", "/equipe/roteiro/modelo");
+        await s.Falha(HttpStatusCode.Conflict, "já tem", "equipe", "POST", "/equipe/roteiro/modelo");
+        Assert.Empty(await NoSite());
+        Assert.False((await s.Ok("p", "GET", "/site")).GetProperty("roteiroAberto").GetBoolean());
+        var modelo = (await s.Ok("equipe", "GET", "/equipe/roteiro")).EnumerateArray().ToList();
+        Assert.Equal(5, modelo.Count);
+        Assert.All(modelo, m => Assert.All(m.GetProperty("conteudo").GetProperty("fontes").EnumerateArray(), f => Assert.StartsWith("https://", f.GetProperty("link").GetString())));
+
+        await s.Falha(HttpStatusCode.BadRequest, "de onde veio", "equipe", "POST", "/equipe/roteiro", Parada(true, fontes: null));
+        await s.Falha(HttpStatusCode.BadRequest, "conferir", "equipe", "POST", "/equipe/roteiro", Parada(true, pendencia: "Ligar"));
+        await s.Falha(HttpStatusCode.BadRequest, "nome |", "equipe", "POST", "/equipe/roteiro", Parada(false, fontes: "Site | javascript://x"));
+        var id = (await s.Ok("equipe", "POST", "/equipe/roteiro", Parada(true))).GetProperty("id").GetInt32();
+        Assert.Equal("Jiló", Assert.Single(await NoSite()).GetProperty("ingrediente").GetString());
+
+        // A foto só aparece com crédito, e some quando a parada sai do site.
+        var foto = (await s.Anexar("equipe", $"parada/{id}", Arquivos.Foto)).Corpo.GetProperty("id").GetInt32();
+        await s.Falha(HttpStatusCode.NotFound, "Foto", "p", "GET", $"/roteiro/fotos/{foto}");
+        await s.Ok("equipe", "PUT", $"/equipe/roteiro/{id}", Parada(true, credito: "Fulana, com autorização"));
+        Assert.Equal(HttpStatusCode.OK, (await s.Pedir("p", "GET", $"/roteiro/fotos/{foto}")).StatusCode);
+        await s.Ok("equipe", "PUT", $"/equipe/roteiro/{id}", Parada(false, credito: "Fulana, com autorização"));
+        await s.Falha(HttpStatusCode.NotFound, "Foto", "p", "GET", $"/roteiro/fotos/{foto}");
+
+        var ids = (await s.Ok("equipe", "GET", "/equipe/roteiro")).EnumerateArray().Select(p => p.GetProperty("id").GetInt32()).Reverse().ToList();
+        await s.Falha(HttpStatusCode.Conflict, "mudou", "equipe", "PUT", "/equipe/roteiro/ordem", new { ids = ids.Skip(1) });
+        await s.Ok("equipe", "PUT", "/equipe/roteiro/ordem", new { ids });
+        Assert.Equal(ids, (await s.Ok("equipe", "GET", "/equipe/roteiro")).EnumerateArray().Select(p => p.GetProperty("id").GetInt32()));
+        await s.Falha(HttpStatusCode.Forbidden, "perfil", "equipe", "DELETE", $"/equipe/roteiro/{id}");
+        await s.Ok("coord", "DELETE", $"/equipe/roteiro/{id}");
+        Assert.Equal(0, s.NoBanco(db => db.Anexos.Count()));
+    }
+
+    [Fact]
+    public async Task Inicio_do_projeto_muda_todos_os_prazos()
+    {
+        await using var s = await new Sistema().Pronto(real: false);
+        async Task<string?> Primeiro() => (await s.Ok("p", "GET", "/site")).GetProperty("projeto").GetProperty("meses")[0].ToString();
+        Assert.Contains("\"jan\",\"ano\":2027", await Primeiro());
+        await s.Falha(HttpStatusCode.Forbidden, "perfil", "equipe", "PUT", "/equipe/inicio", new { mes = "2027-02" });
+        foreach (var errado in new[] { "2025-01", "2028-01", "janeiro", null }) await s.Falha(HttpStatusCode.BadRequest, "Mês de início", "coord", "PUT", "/equipe/inicio", new { mes = errado });
+        await s.Ok("coord", "PUT", "/equipe/inicio", new { mes = "2027-02" });
+        Assert.Contains("\"fev\",\"ano\":2027", await Primeiro());
     }
 }

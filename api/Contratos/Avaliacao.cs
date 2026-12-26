@@ -24,16 +24,19 @@ public sealed record CorrecaoResponse(string Pergunta, bool Acertou, string Cert
 /// <summary>Correção mostrada só depois da oficina. Antes dela, vem vazia para não entregar as respostas.</summary>
 public sealed record RespondidaResponse(int? Acertos, int Total, IReadOnlyList<CorrecaoResponse> Correcao);
 
-/// <summary>Resultado de um momento, sem identificar pessoas.</summary>
-public sealed record MomentoResponse(int Respostas, double? Media, int Preparados, int EmParte, int AindaNao);
+/// <summary>Resultado de um momento. Com menos de três respostas, ou com o questionário aberto, só a quantidade aparece.</summary>
+public sealed record MomentoResponse(int Respostas, double? Media, int? Preparados, int? EmParte, int? AindaNao);
 
 /// <summary>Quantas pessoas acertaram uma pergunta em cada momento.</summary>
-public sealed record AcertosResponse(string Pergunta, int Antes, int Depois);
+public sealed record AcertosResponse(string Pergunta, int? Antes, int? Depois);
 
 /// <summary>Avaliação de uma oficina vista pela equipe.</summary>
+/// <param name="Encerrada">Não chegam mais respostas: passou o prazo ou a equipe encerrou.</param>
+/// <param name="MomentoEncerrado">Com a avaliação aberta, o momento que já mostrou o resultado e não recebe mais respostas.</param>
 public sealed record AvaliacaoResponse(
-    string Codigo, int Total, MomentoResponse Antes, MomentoResponse Depois, IReadOnlyList<AcertosResponse> Perguntas, IReadOnlyList<string> Comentarios,
+    string Codigo, int Total, bool Encerrada, Momento? MomentoEncerrado, MomentoResponse Antes, MomentoResponse Depois, IReadOnlyList<AcertosResponse> Perguntas, IReadOnlyList<string> Comentarios,
     IReadOnlyList<PerguntaResponse> Questionario);
 
 /// <summary>Soma das avaliações das oficinas do período.</summary>
-public sealed record AvaliacaoPeriodoResponse(int Oficinas, int Total, MomentoResponse Antes, MomentoResponse Depois);
+/// <param name="ForaDaSoma">Oficinas com respostas que não entraram: ainda abertas ou com menos de três respostas.</param>
+public sealed record AvaliacaoPeriodoResponse(int Oficinas, int Total, MomentoResponse Antes, MomentoResponse Depois, int ForaDaSoma);

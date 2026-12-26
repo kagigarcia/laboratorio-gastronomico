@@ -47,7 +47,7 @@ export function Livro({ l, projeto, foto }: { l: LivroReceitas; projeto: Projeto
   const grupos = (Object.keys(CATEGORIA) as Categoria[]).map((c) => ({ c, receitas: l.receitas.filter((r) => r.categoria === c) })).filter((g) => g.receitas.length > 0);
   // Numeração única, na ordem em que as receitas aparecem.
   const numero = new Map<ReceitaPublica | FichaLivro, number>([...grupos.flatMap((g) => g.receitas), ...l.fichas].map((x, i) => [x, i + 1]));
-  const partes = ['Antes de começar', ...grupos.map((g) => CATEGORIA[g.c]), ...(l.fichas.length ? ['Do laboratório'] : []), ...(l.dicas.length ? ['Dicas para não perder nada'] : []), 'Guardar com segurança'];
+  const partes = ['Antes de começar', ...grupos.map((g) => CATEGORIA[g.c]), ...(l.fichas.length ? ['Do laboratório'] : []), ...(l.licoes.length ? ['O que não deu certo'] : []), ...(l.dicas.length ? ['Dicas para não perder nada'] : []), 'Guardar com segurança'];
   const parte = (nome: string) => partes.indexOf(nome) + 1;
   const TONS = ['verde', 'tomate', 'banana', 'beterraba'];
   const tom = (n: number) => TONS[(n - 1) % TONS.length];
@@ -57,7 +57,7 @@ export function Livro({ l, projeto, foto }: { l: LivroReceitas; projeto: Projeto
       <section className="capa-livro"><p>{projeto.instituicao}</p><h1>{l.titulo}</h1><p>{plural(numero.size, 'receita', 'receitas')}{l.dicas.length > 0 && ` e ${plural(l.dicas.length, 'dica', 'dicas')}`} para aproveitar por inteiro</p>
         <div aria-hidden="true"><Horti tipo="berinjela" /><Horti tipo="cenoura" /><Horti tipo="tomate" /><Horti tipo="folhas" /><Horti tipo="banana" /></div></section>
       <section className="pagina-livro creditos"><p><strong>{l.titulo}</strong></p><p>{projeto.nome}</p><p>{projeto.instituicao}<br />{projeto.programa}</p><p><strong>Equipe</strong><br />{projeto.equipe.map((e) => <span key={e}>{e}<br /></span>)}</p>
-        <p>Livro gratuito e educativo. Venda proibida.</p><p>Edição de {l.ano}</p>{l.simulado && <p className="faixa amarelo">Edição de teste, com receitas de exemplo.</p>}</section>
+        <p>Livro gratuito e educativo. Venda proibida.</p>{l.licenca && <p><strong>Licença <a href={l.licenca.link}>{l.licenca.nome}</a></strong><br />{l.licenca.texto}</p>}<p>Edição de {l.ano}</p>{l.simulado && <p className="faixa amarelo">Edição de teste, com receitas de exemplo.</p>}</section>
       <section className="pagina-livro"><h2>Para começar a conversa</h2>{itens(l.apresentacao).map((p, i) => <p key={i} className={i === 0 ? 'primeira' : ''}>{p}</p>)}</section>
       <nav className="pagina-livro sumario" aria-label="Sumário"><h2>O que tem aqui</h2>
         {partes.map((p, i) => { const g = grupos.find((x) => CATEGORIA[x.c] === p); const l2 = g ? g.receitas.map((r) => [numero.get(r), r.titulo] as const) : p === 'Do laboratório' ? l.fichas.map((x) => [numero.get(x), x.nome] as const) : []; return <div key={p}><h3><a href={`#parte-${i + 1}`}>{p}</a></h3>{l2.length > 0 && <ul>{l2.map(([n, t]) => <li key={n}><a href={`#receita-${n}`}><span>{t}</span><b>{n}</b></a></li>)}</ul>}</div>; })}
@@ -75,6 +75,9 @@ export function Livro({ l, projeto, foto }: { l: LivroReceitas; projeto: Projeto
         {l.fichas.map((x) => <Prato key={x.id} n={numero.get(x)!} titulo={x.nome} figura={figura(x.fotoId, x.nome)} dados={[projeto.familias[x.familia].nome, x.porcoes && plural(x.porcoes, 'porção', 'porções'), x.pesoFinalG && `rende ${gramas(x.pesoFinalG)}`]} ingredientes={x.ingredientes.map((i) => `${gramas(i.liquidoG)} de ${i.nome.toLowerCase()}, já limpo`)} passos={itens(x.modoPreparo)}>
           {x.uso === 'educativo' && <Nota t="Atenção">Receita educativa, ainda sem validação técnica para servir ao público.</Nota>}
           <Nota t="Pontos de controle">{x.pontosControle}</Nota><Nota t="Alergênicos">{x.alergenicos}</Nota><Nota t="Como guardar">{x.armazenamento}</Nota><Nota t="Limitações">{x.limitacoes}</Nota></Prato>)}</>}
+
+      {l.licoes.length > 0 && <><Abertura n={parte('O que não deu certo')} titulo="O que não deu certo" texto="Errar no laboratório também ensina. Estes preparos ficaram pelo caminho, e aqui está o motivo." tipo="chuchu" tom={tom(parte('O que não deu certo'))} />
+        <section className="pagina-livro licoes">{l.licoes.map((x) => <article key={x.id}><h3>{x.nome}</h3><p className="suave">{projeto.familias[x.familia].nome}</p>{itens(x.licao).map((p, i) => <p key={i}>{p}</p>)}{x.ajustes && <p><strong>Na próxima vez:</strong> {x.ajustes}</p>}</article>)}</section></>}
 
       {l.dicas.length > 0 && <><Abertura n={parte('Dicas para não perder nada')} titulo="Dicas para não perder nada" tipo="folhas" tom={tom(parte('Dicas para não perder nada'))} />
         <section className="pagina-livro dicas">{l.dicas.map((d) => <article key={d.id}><Horti tipo={desenhoDe(`${d.titulo} ${d.alimento ?? ''}`)} /><div><h3>{d.titulo}</h3>{itens(d.preparo).map((p, i) => <p key={i}>{p}</p>)}{d.autor && <p className="suave">Dica de {d.autor}</p>}</div></article>)}</section></>}

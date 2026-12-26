@@ -44,15 +44,16 @@ ul { padding-left: 4.5mm; } li { margin-bottom: .9mm; }
       ${passo(2, 'Responda à oferta', 'Combine pelo WhatsApp. Quando chegar, toque em “Chegou: pesar”.')}
       ${passo(3, 'Faça a triagem', 'Separe o que está ruim e responda cinco perguntas. Um “Não” recusa o lote.')}</div>
     ${foto(img.hoje, 'Tela Hoje', 'Tela inicial da equipe.')}</div></div>
-  <div class="cols" style="grid-template-columns: repeat(3, 1fr); gap: 9mm">
+  <div class="cols" style="grid-template-columns: repeat(3, 1fr); gap: 17mm">
     ${foto(img.triagem, 'Pergunta da triagem', '<strong>Triagem.</strong> Depois das perguntas, escolha: doar ou usar na cozinha.')}
     ${foto(img.receber, 'Área da instituição', '<strong>Instituição.</strong> Reserva, retira e confirma o peso na balança dela.')}
     ${foto(img.lote, 'Caminho de um lote', '<strong>Lote.</strong> O caminho completo, pronto para imprimir.')}
   </div>
-  <div class="cols" style="grid-template-columns: 1fr 1fr 1fr; gap: 4mm; align-items: stretch">
-    <div class="caixa"><h3>O que conta nos 100 kg</h3><p>O peso que a instituição confirmou ou que foi mesmo para a receita. Recusa, casca e lote sem destino ficam fora. O <strong>caderno de teste</strong>, com faixa amarela, nunca conta.</p></div>
-    <div class="caixa"><h3>Antes da primeira doação real</h3><p>Abra o sistema por <strong>Abrir sistema</strong> e crie o acesso da coordenação. Em <strong>Ajustes</strong>, a lista mostra o que falta cumprir para começar.</p></div>
-    <div class="caixa"><h3>Receitas viram livro</h3><p>Em <strong>Cozinha</strong>, publique receitas e dicas. O <strong>Livro</strong> se monta sozinho: toque em <strong>Salvar em PDF</strong>.</p></div>
+  <div class="cols" style="grid-template-columns: 1fr 1fr; gap: 4mm; align-items: stretch">
+    <div class="caixa"><h3>O que conta nos 100 kg</h3><p>O peso que a instituição confirmou ou que foi para a receita. Recusa, casca e <strong>caderno de teste</strong> ficam fora. Passou dos 100? Aumente a meta em <strong>Projeto</strong>.</p></div>
+    <div class="caixa"><h3>Antes da primeira doação real</h3><p>Em <strong>Abrir sistema</strong>, crie o acesso da coordenação. Complete o <strong>aviso de privacidade</strong> em <strong>Ajustes</strong> e resolva o que falta em <strong>Projeto &gt; Pendências</strong>.</p></div>
+    <div class="caixa"><h3>Sem celular? Papel</h3><p>Em <strong>Projeto &gt; Fichas</strong>, imprima antes. O que for de oficina deve ser lançado no dia ou em até <strong>72 horas</strong>.</p></div>
+    <div class="caixa"><h3>No fim do projeto</h3><p>O livro (<strong>Cozinha</strong>) e o relatório final (<strong>Projeto &gt; Relatórios</strong>) se montam sozinhos com o que foi registrado.</p></div>
   </div>
-  <footer class="pe"><span>Faça uma cópia dos dados toda semana (veja o README) e guarde em local restrito.</span><span>2 de 2</span></footer>
+  <footer class="pe"><span>Faça uma cópia dos dados em cada dia de uso (veja o README) e guarde em disco cifrado.</span><span>2 de 2</span></footer>
 </section></body></html>`;

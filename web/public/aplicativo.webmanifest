@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Rede Solidária",
+  "short_name": "Rede Solidária",
+  "description": "Doe hortifrúti fora do padrão e acompanhe até o destino. Projeto gratuito do CEET Vasco Coutinho.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffc83d",
+  "theme_color": "#ffc83d",
+  "categories": ["food", "education"],
+  "icons": [
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icone-512-inteiro.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Doar", "url": "/doar" },
+    { "name": "Área da equipe", "url": "/equipe" }
+  ]
+}

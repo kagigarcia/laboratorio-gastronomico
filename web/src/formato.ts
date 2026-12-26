@@ -61,10 +61,19 @@ export const paraDataHora = (v: string | null) => {
   const d = new Date(v);
   return `${isoDia(d)}T${fHora.format(d)}`;
 };
+/** Do primeiro ao último mês: "janeiro a dezembro de 2027". */
+export function periodo(meses: { ano: number; numero: number }[]) {
+  const nome = (m: { numero: number }) => new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2027, m.numero - 1, 15)));
+  const [a, b] = [meses[0], meses[meses.length - 1]];
+  return `${nome(a)}${a.ano === b.ano ? '' : ` de ${a.ano}`} a ${nome(b)} de ${b.ano}`;
+}
 export const CATEGORIA = { entradas: 'Entradas e lanches', principais: 'Pratos principais', acompanhamentos: 'Acompanhamentos', paes: 'Pães e massas', molhos: 'Caldos e molhos', doces: 'Doces e sobremesas', bebidas: 'Bebidas' } as const;
 export const tempo = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 /** Texto escrito um item por linha, sem linhas vazias nem numeração digitada à mão. */
 export const itens = (t: string | null) => (t ?? '').split('\n').map((x) => x.replace(/^\s*(?:\d+[.)]|[-•*])\s+/, '').trim()).filter(Boolean);
+const chave = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Procura uma palavra sem se importar com acento, maiúscula ou plural: "Farinha de banana" contém "Banana". */
+export const contem = (texto: string, palavra: string) => !!palavra.trim() && chave(texto).includes(chave(palavra.trim()));
 /** Endereço que só abre neste computador: o QR Code não funciona no celular. */
 export const soNesteComputador = (url: string) => /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
 export const CONDICAO = { foraPadrao: 'Fora do padrão', maduro: 'Maduro', excedente: 'Excedente' } as const;

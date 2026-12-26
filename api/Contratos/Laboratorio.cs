@@ -9,7 +9,8 @@ public sealed record IngredienteResponse(int? LoteId, string? LoteCodigo, string
 public sealed record EnsaioResponse(
     int Id, string Codigo, string Nome, Familia Familia, DateOnly Data, string Processo, IReadOnlyList<IngredienteResponse> Ingredientes, int EntradaG,
     int LiquidoG, int? PesoFinalG, double? Rendimento, double? Ph, double? Umidade, double? AtividadeAgua, Seguranca Seguranca, string? Sensorial,
-    string? Ajustes, string? Alergenicos, string? Fotos, string Responsavel, ResultadoEnsaio Resultado, int? PrototipoId, string? PrototipoCodigo);
+    string? Ajustes, string? Alergenicos, string? Fotos, string Responsavel, ResultadoEnsaio Resultado, int? PrototipoId, string? PrototipoCodigo,
+    string? Licao, bool LicaoNoLivro);
 
 /// <summary>Lote liberado para a cozinha, com o saldo que ainda pode ser usado.</summary>
 public sealed record LoteCozinhaResponse(int Id, string Codigo, string Alimento, int SaldoG);
@@ -46,6 +47,9 @@ public sealed record SalvarEnsaioRequest
     public string? Fotos { get; init; }
     public string? Responsavel { get; init; }
     public ResultadoEnsaio? Resultado { get; init; }
+    /// <summary>O que não deu certo e por quê.</summary>
+    public string? Licao { get; init; }
+    public bool LicaoNoLivro { get; init; }
 }
 
 /// <summary>Protótipo com ficha técnica e procedimento.</summary>

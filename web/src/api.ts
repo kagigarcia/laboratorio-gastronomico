@@ -24,7 +24,7 @@ export function useCaderno(): Caderno {
 }
 const cadernoAtual = (): Caderno => caderno ?? (consultas.getQueryData<Site>(['site'])?.modo === 'real' ? 'oficial' : 'teste');
 
-export const enderecoEquipe = (rota: string) => `/api/equipe${rota}?caderno=${cadernoAtual()}`;
+export const enderecoEquipe = (rota: string) => `/api/equipe${rota}${rota.includes('?') ? '&' : '?'}caderno=${cadernoAtual()}`;
 
 // ---------- Pedidos ----------
 
@@ -39,6 +39,8 @@ export async function pedir<T = void>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE',
   const dados = await r.json().catch(() => null);
   if (!r.ok) {
     if (r.status === 401 && endereco !== '/api/sessao') void consultas.invalidateQueries({ queryKey: ['site'] });
+    // O que está na tela ficou velho: outra pessoa mudou algo, ou a regra de idade é nova.
+    if (metodo !== 'GET' && (r.status === 409 || dados?.campo === 'idadeConfirmada' || dados?.campo === 'menor')) void consultas.invalidateQueries();
     throw new ErroApi(dados?.detail ?? 'Não foi possível concluir. Tente de novo.', dados?.campo, r.status);
   }
   return dados as T;
@@ -49,16 +51,19 @@ export const consultas = new QueryClient({
   defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 2 && e instanceof ErroApi && (e.status === 0 || e.status >= 500) } },
 });
 
-export const useSite = () => useQuery({ queryKey: ['site'], queryFn: () => pedir<Site>('GET', '/api/site'), staleTime: 60_000 });
+const SITE = { queryKey: ['site'], queryFn: () => pedir<Site>('GET', '/api/site') };
+export const useSite = () => useQuery({ ...SITE, staleTime: 60_000 });
+export const buscarSite = () => consultas.fetchQuery({ ...SITE, staleTime: 0 });
 export function useEquipe<T>(rota: string) {
   const c = useCaderno();
   return useQuery({ queryKey: ['equipe', c, rota], queryFn: () => equipe<T>('GET', rota) });
 }
-/** Foto grande demora no celular e leva a localização junto. Aqui ela é reduzida e sai sem esses dados. */
+const NAO_PREPAROU = 'Não deu para preparar esta foto. Tente outra ou tire de novo.';
+/** Foto grande demora no celular e leva a localização junto. Aqui ela é reduzida e sai sem esses dados. Se não der, não envia a original. */
 async function reduzir(arquivo: File): Promise<File> {
   if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return arquivo;
   const foto = await createImageBitmap(arquivo).catch(() => null);
-  if (!foto) return arquivo;
+  if (!foto) throw new ErroApi(NAO_PREPAROU);
   const escala = Math.min(1, 2000 / Math.max(foto.width, foto.height));
   const tela = document.createElement('canvas');
   [tela.width, tela.height] = [Math.round(foto.width * escala), Math.round(foto.height * escala)];
@@ -68,7 +73,8 @@ async function reduzir(arquivo: File): Promise<File> {
   c.drawImage(foto, 0, 0, tela.width, tela.height);
   foto.close();
   const blob = await new Promise<Blob | null>((ok) => tela.toBlob(ok, 'image/jpeg', 0.86));
-  return blob ? new File([blob], arquivo.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : arquivo;
+  if (!blob) throw new ErroApi(NAO_PREPAROU);
+  return new File([blob], arquivo.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
 export async function anexar(rota: string, original: File) {
   const arquivo = await reduzir(original);
@@ -76,6 +82,17 @@ export async function anexar(rota: string, original: File) {
   const corpo = new FormData();
   corpo.append('arquivo', arquivo);
   await equipe('POST', rota, corpo);
+}
+
+/** Encerra a sessão em todos os aparelhos da pessoa. */
+export async function sair() {
+  // Quem entrou pela conta do governo sai de lá também.
+  if (consultas.getQueryData<Site>(['site'])?.usuario?.pelaConta) { trocarCaderno(null); location.href = '/api/oficial/sair'; return; }
+  await pedir('DELETE', '/api/sessao');
+  trocarCaderno(null);
+  consultas.removeQueries({ queryKey: ['equipe'] });
+  consultas.removeQueries({ queryKey: ['receptor'] });
+  await consultas.invalidateQueries({ queryKey: ['site'] });
 }
 
 /** Ação que grava algo e atualiza tudo o que está na tela. */

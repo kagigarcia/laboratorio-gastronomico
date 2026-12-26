@@ -36,7 +36,13 @@ export function useForm<T extends object>(inicial: T | (() => T)): Form<T> {
   const [erro, falhar] = useState<Erro | null>(null);
   const [enviando, setEnviando] = useState(false);
   useEffect(() => {
-    if (erro?.campo) document.querySelector<HTMLElement>(`[name="${CSS.escape(erro.campo)}"], [data-campo="${CSS.escape(erro.campo)}"]`)?.focus();
+    const alvo = erro?.campo && document.querySelector<HTMLElement>(`[name="${CSS.escape(erro.campo)}"], [data-campo="${CSS.escape(erro.campo)}"]`);
+    if (!alvo) return;
+    // O campo pode estar em uma parte fechada da tela: sem abrir, ninguém veria a mensagem.
+    for (let parte = alvo.closest('details'); parte; parte = parte.parentElement?.closest('details') ?? null) parte.open = true;
+    alvo.focus();
+    // A mensagem vem embaixo do campo e pode ficar fora da parte visível, principalmente em janela e no celular.
+    (document.getElementById(alvo.getAttribute('aria-describedby') ?? '') ?? alvo.querySelector('.erro') ?? alvo).scrollIntoView({ block: 'nearest' });
   }, [erro]);
   return {
     v, erro, enviando, falhar, definir,
@@ -73,7 +79,7 @@ export function Texto<T extends object>({ f, nome, rotulo, dica, opcional, area,
   };
   return (
     <Moldura {...{ id, rotulo, dica, erro, opcional }}>
-      {area ? <textarea rows={linhas} {...comum} placeholder={resto.placeholder} />
+      {area ? <textarea rows={linhas} {...comum} placeholder={resto.placeholder} maxLength={resto.maxLength} />
         : unidade ? <span className="com-unidade"><input inputMode="decimal" autoComplete="off" {...resto} {...comum} /><span aria-hidden="true">{unidade}</span></span>
           : <input {...resto} {...comum} />}
     </Moldura>
@@ -85,7 +91,7 @@ export function Seletor<T extends object>({ f, nome, rotulo, dica, opcoes, vazio
   const erro = f.erro?.campo === nome ? f.erro.texto : undefined;
   return (
     <Moldura {...{ id, rotulo, dica, erro }}>
-      <select id={id} name={nome} value={f.v[nome] as string} aria-invalid={!!erro} onChange={(e) => f.mudar(nome, e.target.value as T[typeof nome])}>
+      <select id={id} name={nome} value={f.v[nome] as string} aria-invalid={!!erro} aria-describedby={erro || dica ? `${id}-d` : undefined} onChange={(e) => f.mudar(nome, e.target.value as T[typeof nome])}>
         {vazio !== undefined && <option value="">{vazio}</option>}
         {opcoes.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
@@ -98,7 +104,7 @@ export interface Opcao<V extends string> { valor: V; titulo: string; texto?: str
 export function Cartoes<V extends string>({ rotulo, nome, valor, aoMudar, opcoes, erro, classe = '' }: { rotulo: ReactNode; nome: string; valor: V | ''; aoMudar: (v: V) => void; opcoes: Opcao<V>[]; erro?: string; classe?: string }) {
   const id = useId();
   return (
-    <fieldset className={`cartoes ${classe}`} data-campo={nome} tabIndex={-1}>
+    <fieldset className={`cartoes ${classe}`} data-campo={nome} tabIndex={-1} aria-describedby={erro ? `${id}-d` : undefined}>
       <legend>{rotulo}</legend>
       <div>
         {opcoes.map((o) => (
@@ -108,7 +114,7 @@ export function Cartoes<V extends string>({ rotulo, nome, valor, aoMudar, opcoes
           </label>
         ))}
       </div>
-      {erro && <p className="erro"><CircleAlert aria-hidden="true" /> {erro}</p>}
+      {erro && <p className="erro" id={`${id}-d`}><CircleAlert aria-hidden="true" /> {erro}</p>}
     </fieldset>
   );
 }
@@ -116,12 +122,16 @@ export function Escolha<T extends object, K extends Chave<T, string>>({ f, nome,
   return <Cartoes nome={nome} valor={f.v[nome] as (Exclude<T[K], ''> & string) | ''} aoMudar={(v) => f.mudar(nome, v)} erro={f.erro?.campo === nome ? f.erro.texto : undefined} {...r} />;
 }
 
-export function Marcar<T extends object>({ f, nome, children }: { f: Form<T>; nome: Chave<T, boolean>; children: ReactNode }) {
+/** Caixa de marcar. Com `numero`, guarda o número que a pessoa confirmou: se ele subir na tela, a caixa volta desmarcada. */
+export function Marcar<T extends object>({ f, nome, numero, children }: { f: Form<T>; children: ReactNode } & ({ nome: Chave<T, boolean>; numero?: undefined } | { nome: Chave<T, number>; numero: number })) {
+  const id = useId();
   const erro = f.erro?.campo === nome ? f.erro.texto : undefined;
+  const marcada = numero === undefined ? f.v[nome] as boolean : f.v[nome] as number >= numero;
   return (
     <div className={erro ? 'com-erro' : ''}>
-      <label className="marcar"><input type="checkbox" name={nome} checked={f.v[nome] as boolean} onChange={(e) => f.mudar(nome, e.target.checked as T[typeof nome])} /><span>{children}</span></label>
-      {erro && <p className="erro"><CircleAlert aria-hidden="true" /> {erro}</p>}
+      <label className="marcar"><input type="checkbox" name={nome} checked={marcada} aria-invalid={!!erro} aria-describedby={erro ? `${id}-d` : undefined}
+        onChange={(e) => f.mudar(nome, (numero === undefined ? e.target.checked : e.target.checked ? numero : 0) as T[typeof nome])} /><span>{children}</span></label>
+      {erro && <p className="erro" id={`${id}-d`}><CircleAlert aria-hidden="true" /> {erro}</p>}
     </div>
   );
 }
@@ -136,7 +146,7 @@ export function Balanca<T extends object>({ f, nome, rotulo, dica }: { f: Form<T
     <Moldura {...{ id, rotulo, dica, erro }}>
       <div className="balanca">
         <button type="button" onClick={() => por(atual - 1)} aria-label="Menos 1 quilo"><Minus /></button>
-        <span><input id={id} name={nome} inputMode="decimal" autoComplete="off" value={f.v[nome] as string} placeholder="0" onChange={(e) => f.mudar(nome, e.target.value as T[typeof nome])} /><b aria-hidden="true">kg</b></span>
+        <span><input id={id} name={nome} inputMode="decimal" autoComplete="off" value={f.v[nome] as string} placeholder="0" aria-invalid={!!erro} aria-describedby={erro || dica ? `${id}-d` : undefined} onChange={(e) => f.mudar(nome, e.target.value as T[typeof nome])} /><b aria-hidden="true">kg</b></span>
         <button type="button" onClick={() => por(atual + 1)} aria-label="Mais 1 quilo"><Plus /></button>
       </div>
     </Moldura>
@@ -152,14 +162,14 @@ export function Prazo<T extends object>({ f, nome, rotulo }: { f: Form<T>; nome:
   const erro = f.erro?.campo === nome ? f.erro.texto : undefined;
   const por = (v: string) => f.mudar(nome, v as T[typeof nome]);
   return (
-    <fieldset className="prazo" data-campo={nome} tabIndex={-1}>
+    <fieldset className="prazo" data-campo={nome} tabIndex={-1} aria-describedby={erro ? `${id}-d` : undefined}>
       <legend>{rotulo}</legend>
       <div className="fichas">
         {opcoes.map((o) => <label key={o.valor}><input type="radio" name={id} checked={!outro && valor === o.valor} onChange={() => { setOutro(false); por(o.valor); }} /><span>{o.rotulo}</span></label>)}
         <label><input type="radio" name={id} checked={outro} onChange={() => setOutro(true)} /><span>Outro dia</span></label>
       </div>
       {outro && <input type="datetime-local" aria-label={`${rotulo}: dia e hora`} value={paraDataHora(valor || null)} onChange={(e) => por(e.target.value ? instante(e.target.value.slice(0, 10), e.target.value.slice(11, 16)) : '')} />}
-      {erro && <p className="erro"><CircleAlert aria-hidden="true" /> {erro}</p>}
+      {erro && <p className="erro" id={`${id}-d`}><CircleAlert aria-hidden="true" /> {erro}</p>}
     </fieldset>
   );
 }
@@ -173,11 +183,12 @@ export const Enviar = <T extends object>({ f, children, classe = '' }: { f: Form
 
 // ---------- Janela ----------
 
+/** O fechamento de uma janela aberta dentro de outra também chega aqui: só vale o desta. */
 export function Janela({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} className="janela" aria-label={titulo} onClose={aoFechar} onClick={(e) => e.target === ref.current && ref.current?.close()}>
+    <dialog ref={ref} className="janela" aria-label={titulo} onClose={(e) => e.target === e.currentTarget && aoFechar()} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div><header><h2>{titulo}</h2><button type="button" className="fechar" onClick={() => ref.current?.close()} aria-label="Fechar"><X /></button></header>{children}</div>
     </dialog>
   );
@@ -196,11 +207,12 @@ export function PedirMotivo({ titulo, texto, rotulo = 'Motivo', botao, sugestoes
     </Janela>
   );
 }
+/** Sem formulário próprio: ela pode abrir dentro de um, e confirmar não pode salvar o que está atrás. */
 export function Confirmar({ titulo, texto, botao, acao, aoFechar, perigo = false }: { titulo: string; texto: ReactNode; botao: string; acao: () => Promise<unknown>; aoFechar: () => void; perigo?: boolean }) {
   const f = useForm({});
   return (
     <Janela titulo={titulo} aoFechar={aoFechar}>
-      <form className="pilha" onSubmit={f.enviar(async () => { await acao(); aoFechar(); })}><div>{texto}</div><Enviar f={f} classe={perigo ? 'perigo' : ''}>{botao}</Enviar></form>
+      <div className="pilha"><div>{texto}</div><ErroGeral f={f} /><button type="button" className={`botao ${perigo ? 'perigo' : ''}`} disabled={f.enviando} onClick={() => void f.enviar(async () => { await acao(); aoFechar(); })()}>{f.enviando ? 'Aguarde…' : botao}</button></div>
     </Janela>
   );
 }
