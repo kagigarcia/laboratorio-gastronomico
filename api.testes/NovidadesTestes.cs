@@ -317,7 +317,7 @@ public class BancoTestes
         await using var db = new Banco(new DbContextOptionsBuilder<Banco>().UseSqlite("Data Source=:memory:").Options);
         await db.Database.OpenConnectionAsync();
         await db.Database.MigrateAsync();
-        await Demonstracao.SemearAsync(db, new Relogio(TimeProvider.System));
+        await Demonstracao.SemearAsync(db, new Relogio(TimeProvider.System), Demonstracao.Acessos(sortear: false));
         Assert.True(await db.Receitas.CountAsync(r => r.Situacao == SituacaoReceita.Publicada) >= 8);
         Assert.True(await db.Ofertas.AnyAsync(o => o.Alimento == "Caixa com abobrinha, pepino e pimentão"));
         Assert.Equal(6, await db.Avaliacoes.CountAsync());

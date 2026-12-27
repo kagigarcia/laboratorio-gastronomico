@@ -403,12 +403,16 @@ public class RevisaoEntradaTestes
     [InlineData("10.0.0.7", null, "https", false, false)] // Balanceador em outra máquina, sem aviso: todo mundo teria o mesmo endereço.
     [InlineData("127.0.0.1", "203.0.113.9", "http", false, true)] // Servidor de entrada neste computador, avisando certo.
     [InlineData("127.0.0.1", null, "https", false, false)] // Servidor de entrada que não avisa quem é.
+    [InlineData("127.0.0.1", "", "http", false, false)] // Avisa que há https, mas não diz quem é.
+    [InlineData("127.0.0.1", "desconhecido", "http", false, false)]
+    [InlineData("127.0.0.1", "198.51.100.7, 203.0.113.9", "http", false, true)] // A pessoa inventou um endereço antes; vale o último, que o servidor de entrada somou.
     [InlineData("10.0.0.7", "203.0.113.9", "https", false, false)] // Servidor de entrada em outra máquina, que o sistema não conhece.
     public async Task Na_internet_o_endereco_de_quem_acessa_precisa_ser_conhecido(string chegouDe, string? avisado, string esquema, bool semServidorDeEntrada, bool abre)
     {
         await using var s = new Sistema { Mais = b => b.UseSetting("EnderecoPublico", "https://rede.escola.test").UseSetting("SemServidorDeEntrada", $"{semServidorDeEntrada}").ConfigureTestServices(x => x.AddSingleton<IStartupFilter>(new Vindo(IPAddress.Parse(chegouDe)))) };
         var p = new HttpRequestMessage(HttpMethod.Get, $"{esquema}://rede.escola.test/api/site");
-        if (avisado is not null) { p.Headers.Add("X-Forwarded-For", avisado); p.Headers.Add("X-Forwarded-Proto", "https"); }
+        if (avisado is not null) p.Headers.Add("X-Forwarded-Proto", "https");
+        if (avisado is { Length: > 0 }) p.Headers.Add("X-Forwarded-For", avisado);
         Assert.Equal(abre ? HttpStatusCode.OK : HttpStatusCode.BadRequest, (await s.Como("p").SendAsync(p)).StatusCode);
     }
 }

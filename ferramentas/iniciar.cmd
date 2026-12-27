@@ -11,6 +11,7 @@ if not exist "api\wwwroot\index.html" (
   popd
 )
 if not exist "api\wwwroot\index.html" (echo. & echo  Nao foi possivel preparar as telas. Veja a mensagem acima. & pause & exit /b 1)
+if "%1"=="link" (powershell -NoProfile -ExecutionPolicy Bypass -File "ferramentas\compartilhar.ps1" -Porta %2 & echo. & pause & exit /b)
 echo  Abrindo... O navegador abre sozinho. Deixe esta janela aberta enquanto usa.
 start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 90;$i++){try{Invoke-WebRequest -UseBasicParsing 'http://localhost:%2/api/site' | Out-Null; Start-Process 'http://localhost:%2'; break}catch{Start-Sleep 1}}"
 if "%1"=="demo" (dotnet run --project api --no-launch-profile -- demo) else (dotnet run --project api --no-launch-profile)

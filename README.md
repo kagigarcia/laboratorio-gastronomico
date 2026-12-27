@@ -9,9 +9,30 @@ Instale uma vez, os dois gratuitos: [.NET 10 SDK](https://dotnet.microsoft.com/d
 | Dois cliques em | O que abre |
 |---|---|
 | **Abrir demonstracao** | Dados inventados, apagados a cada início. Os acessos de exemplo aparecem na janela preta. |
+| **Compartilhar demonstracao** | A mesma demonstração, com um link para mandar a quem está em outro lugar. Veja [Mandar um link para testar](#mandar-um-link-para-testar). |
 | **Abrir sistema** | O sistema de verdade. No primeiro uso, abra o endereço `/configurar` mostrado na janela e use o código que aparece lá. |
 
 O navegador abre sozinho. Deixe a janela preta aberta enquanto usa. Baixou uma versão nova? Feche essa janela, apague a pasta `api/wwwroot` e abra de novo, para as telas serem refeitas. O guia de duas páginas com imagens está em `docs/Guia de uso — Rede Solidária.pdf`.
+
+## Mandar um link para testar
+
+**Compartilhar demonstracao** liga a demonstração e cria um endereço temporário na internet, que abre em qualquer celular ou computador.
+
+1. Dê dois cliques. Na primeira vez, se faltar o `cloudflared`, a janela oferece instalar. É um programa gratuito da Cloudflare e não pede conta.
+2. Espere a palavra **PRONTO**. Pode levar de alguns segundos a vários minutos, porque a Cloudflare demora a publicar o endereço. Quem abrir antes disso vê um erro e pode continuar vendo por um minuto ou mais.
+3. Cole o link na conversa: ele já foi copiado. Para a pessoa testar a parte da equipe, mande também um dos acessos que aparecem na janela.
+4. Para encerrar, feche a janela. O link para de funcionar na hora.
+
+O que saber antes de mandar:
+
+- **O link muda a cada vez**, e as senhas também. As da demonstração comum estão escritas neste projeto, que é público, e não entram pelo link.
+- **Só a demonstração abre por ele.** O sistema de verdade, com dados de pessoas, não passa por ali.
+- **Use dados inventados.** Quem tiver o link vê o site, e tudo passa pelos servidores da Cloudflare, que ficam também fora do Brasil. O que for escrito some na próxima vez que o atalho abrir.
+- **Um acesso para cada pessoa.** Quem divide o mesmo acesso derruba os outros ao sair ou ao trocar a senha. Para mandar a várias pessoas, entre como Coordenação e crie os acessos em **Ajustes**.
+- **Deixe o computador ligado, na tomada e com internet.** Na tomada ele não dorme sozinho enquanto o link está aberto; na bateria, alguns notebooks dormem. Fechar a tampa também derruba o link.
+- **Se não criar o link,** a rede pode estar bloqueando, o que é comum em escola e empresa. Tente pela internet do celular.
+
+É para teste, sem garantia de ficar no ar. Para uso de verdade, veja [Hospedar](#hospedar).
 
 ## O que cada parte faz
 
@@ -70,7 +91,7 @@ dotnet run --project api -- nova-senha email@da.pessoa
 
 ## Como aplicativo no celular
 
-O site pode ser instalado na tela inicial do Android, do iPhone ou do computador, pelo botão **Instalar como aplicativo** (no rodapé do site e em Ajustes). No celular, isso só funciona depois da hospedagem com HTTPS. O aplicativo precisa de internet e não guarda dados pessoais no aparelho. Publicar na Play Store é um passo à parte, também depois da hospedagem.
+O site pode ser instalado na tela inicial do Android, do iPhone ou do computador, pelo botão **Instalar como aplicativo** (no rodapé do site e em Ajustes). No celular, isso só funciona com HTTPS, que vem com a hospedagem. O aplicativo precisa de internet e não guarda dados pessoais no aparelho. Publicar na Play Store é um passo à parte, também depois da hospedagem.
 
 ## Livro de receitas
 
@@ -165,7 +186,7 @@ dotnet run --project api -- restaurar "E:\copias-rede\NOME-DA-COPIA.db"
 
 ## Hospedar
 
-Ficou para depois. Hoje o sistema só abre no próprio computador, e os QR Codes com o endereço dele não abrem no celular. Quando for a hora:
+Ficou para depois. Hoje o sistema de verdade só abre no próprio computador, e os QR Codes com o endereço dele não abrem no celular. Quando for a hora:
 
 1. Combine com a SECTI o lugar. Dados pessoais fora do Brasil têm regras próprias (LGPD, art. 33).
 2. Informe o endereço em `EnderecoPublico`, no `api/appsettings.json` ou em variável de ambiente, como `https://rede.exemplo.gov.br`. O sistema recusa qualquer outro endereço e qualquer acesso sem HTTPS.
@@ -190,7 +211,7 @@ server {
 5. Conte no aviso onde os dados ficam e qual empresa hospeda: em **Projeto > Pendências**, resolva a da hospedagem e marque para mostrar no aviso de privacidade.
 6. Peça à equipe de tecnologia da SECTI um teste de segurança antes de abrir ao público.
 
-A demonstração nunca abre pela internet, porque os acessos dela são conhecidos.
+A demonstração não faz parte da hospedagem: os acessos dela são conhecidos. Pela internet, ela só abre com **Compartilhar demonstracao**, que sorteia outras senhas.
 
 ## Proteção de dados
 

@@ -9,14 +9,19 @@ namespace RedeSolidaria.Demo;
 internal static class Demonstracao
 {
     /// <summary>Acessos de exemplo. Só existem no banco da demonstração, que é recriado a cada início.</summary>
-    public static readonly (Perfil Perfil, string Email, string Senha)[] Acessos =
-    [
-        (Perfil.Coordenacao, "coordenacao@demo.test", "demo-coordenacao"),
-        (Perfil.Equipe, "equipe@demo.test", "demo-equipe-01"),
-        (Perfil.Receptor, "receptor@demo.test", "demo-receptor"),
-    ];
+    /// <param name="sortear">Senhas novas, que só quem ligou a demonstração vê. Obrigatório quando ela abre para outras pessoas, porque as fixas estão escritas aqui.</param>
+    public static (Perfil Perfil, string Email, string Senha)[] Acessos(bool sortear)
+    {
+        (Perfil Perfil, string Email, string Senha)[] fixos =
+        [
+            (Perfil.Coordenacao, "coordenacao@demo.test", "demo-coordenacao"),
+            (Perfil.Equipe, "equipe@demo.test", "demo-equipe-01"),
+            (Perfil.Receptor, "receptor@demo.test", "demo-receptor"),
+        ];
+        return sortear ? [.. fixos.Select(a => a with { Senha = Senhas.Provisoria() })] : fixos;
+    }
 
-    public static async Task SemearAsync(Banco db, Relogio relogio, CancellationToken ct = default)
+    public static async Task SemearAsync(Banco db, Relogio relogio, (Perfil Perfil, string Email, string Senha)[] acessos, CancellationToken ct = default)
     {
         var agora = relogio.Agora;
         DateOnly Dia(int n) => relogio.Hoje.AddDays(n);
@@ -35,7 +40,7 @@ internal static class Demonstracao
         ];
         db.AddRange(of);
         db.AddRange(rc);
-        var usuarios = Acessos.Select(a =>
+        var usuarios = acessos.Select(a =>
         {
             var u = new Usuario
             {

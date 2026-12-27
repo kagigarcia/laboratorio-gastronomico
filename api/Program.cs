@@ -15,7 +15,7 @@ using RedeSolidaria.Middleware;
 using RedeSolidaria.Servicos;
 
 // dotnet run                          sistema de verdade
-// dotnet run -- demo                  demonstração, com banco separado e recriado a cada início. Só abre neste computador
+// dotnet run -- demo                  demonstração, com banco separado e recriado a cada início. Só abre neste computador, a não ser com LinkDeTeste
 // dotnet run -- copia [pasta]         cópia de segurança do banco
 // dotnet run -- restaurar arquivo     volta para uma cópia, com o sistema fechado
 // dotnet run -- nova-senha e-mail     senha provisória para quem esqueceu a sua e não tem outra pessoa da coordenação para pedir
@@ -32,11 +32,13 @@ if (comando == "restaurar") return CopiaDeSeguranca.Restaurar(arquivo, args.Elem
 if (b.Configuration["urls"] is null) b.WebHost.UseUrls($"http://localhost:{(demo ? 5081 : 5080)}");
 
 // Endereço do sistema na internet, como https://rede.escola.gov.br. Vazio, ele só atende a este computador.
+// A demonstração tem o dela, temporário e com outro nome: ligar um nunca abre o outro.
 Uri? publico = null;
-if (!demo && b.Configuration["EnderecoPublico"] is { Length: > 0 } enderecoPublico
+var chavePublica = demo ? "LinkDeTeste" : "EnderecoPublico";
+if (b.Configuration[chavePublica] is { Length: > 0 } enderecoPublico
     && !(Uri.TryCreate(enderecoPublico, UriKind.Absolute, out publico) && publico.Scheme == Uri.UriSchemeHttps))
 {
-    Console.Error.WriteLine("EnderecoPublico precisa ser um endereço completo, começando com https://.");
+    Console.Error.WriteLine($"{chavePublica} precisa ser um endereço completo, começando com https://.");
     return 1;
 }
 string[] daqui = ["localhost", "127.0.0.1", "[::1]"];
@@ -119,6 +121,7 @@ b.Services.AddAuthorizationBuilder()
     .AddPolicy("Coordenacao", p => p.RequireRole(nameof(Perfil.Coordenacao)).RequireAssertion(SenhaPropria))
     .AddPolicy("Receptor", p => p.RequireRole(nameof(Perfil.Receptor)).RequireAssertion(SenhaPropria));
 
+b.Services.Insert(0, ServiceDescriptor.Singleton<IStartupFilter>(new QuemAcessa()));
 var app = b.Build();
 
 app.UseForwardedHeaders();
@@ -135,6 +138,7 @@ app.Use((http, proximo) =>
         h["Cross-Origin-Opener-Policy"] = "same-origin";
         h["Cross-Origin-Resource-Policy"] = "same-origin";
         if (http.Request.Path.StartsWithSegments("/api")) h.CacheControl = "no-store";
+        if (demo) h["X-Robots-Tag"] = "noindex, nofollow"; // Dado inventado não é para aparecer em busca.
         return Task.CompletedTask;
     });
     return proximo(http);
@@ -148,11 +152,11 @@ app.Use(async (http, proximo) =>
     var pelaInternet = publico is not null && http.Request.Host.Host.Equals(publico.Host, StringComparison.OrdinalIgnoreCase);
     // O endereço de quem acessa é conhecido quando o servidor de entrada avisou ou quando não há um: a pessoa chega direto, como no IIS com o sistema dentro dele.
     // O segundo caso só vale se a instalação disser. Um balanceador em outra máquina parece igual e faria todo mundo dividir o mesmo limite de tentativas.
-    var conhecido = http.Request.Headers.ContainsKey(ForwardedHeadersDefaults.XOriginalForHeaderName) || (direto && deFora && !http.Request.Headers.ContainsKey(ForwardedHeadersDefaults.XForwardedForHeaderName));
+    var conhecido = QuemAcessa.Avisado(http) || (direto && deFora && !http.Request.Headers.ContainsKey(ForwardedHeadersDefaults.XForwardedForHeaderName));
     var recusa = (demo, deFora) switch
     {
-        // Os acessos da demonstração estão escritos na tela e no projeto: ela não pode ficar aberta para mais ninguém.
-        (true, true) => "A demonstração só abre no computador onde ela está ligada.",
+        // Os acessos da demonstração estão escritos no projeto: ela só abre para outras pessoas pelo link de teste, que sorteia as senhas.
+        (true, true) when publico is null => "A demonstração só abre no computador onde ela está ligada.",
         // Fora deste computador, senha e contato só viajam protegidos.
         (_, true) when !http.Request.IsHttps => "Por segurança, este sistema só abre pela internet com https:// no endereço.",
         // Sem estes dois avisos do servidor de entrada, todo mundo pareceria estar neste computador, e o cookie iria sem proteção.
@@ -201,6 +205,7 @@ equipe.MapCoordenacao();
 app.MapFallback("/api/{**resto}", () => TypedResults.NotFound());
 app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
 
+var acessos = Demonstracao.Acessos(sortear: publico is not null);
 using (var escopo = app.Services.CreateScope())
 {
     var db = escopo.ServiceProvider.GetRequiredService<Banco>();
@@ -213,18 +218,18 @@ using (var escopo = app.Services.CreateScope())
         Console.WriteLine(await escopo.ServiceProvider.GetRequiredService<IAcessoService>().NovaSenhaPeloServidorAsync(args.ElementAtOrDefault(1), CancellationToken.None));
         return 0;
     }
-    if (demo) await Demonstracao.SemearAsync(db, escopo.ServiceProvider.GetRequiredService<Relogio>());
+    if (demo) await Demonstracao.SemearAsync(db, escopo.ServiceProvider.GetRequiredService<Relogio>(), acessos);
     else if (!await db.Usuarios.AnyAsync()) app.Services.GetRequiredService<CodigoInicial>().Valor = b.Configuration["CodigoInicial"] ?? RandomNumberGenerator.GetHexString(8);
 }
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
-    var endereco = app.Urls.First();
+    var endereco = demo && publico is not null ? publico.GetLeftPart(UriPartial.Authority) : app.Urls.First();
     Console.WriteLine($"\n  Rede Solidária aberta em {endereco}");
     if (demo)
     {
         Console.WriteLine("  Demonstração com dados inventados, apagados a cada início. Acessos de exemplo:");
-        foreach (var (perfil, email, senha) in Demonstracao.Acessos) Console.WriteLine($"    {perfil,-12} {email,-24} {senha}");
+        foreach (var (perfil, email, senha) in acessos) Console.WriteLine($"    {perfil,-12} {email,-24} {senha}");
     }
     if (app.Services.GetRequiredService<CodigoInicial>().Valor is { } codigo) Console.WriteLine($"  Primeiro acesso: abra {endereco}/configurar e use o código {codigo}");
     Console.WriteLine("  Para fechar, use Ctrl+C.\n");

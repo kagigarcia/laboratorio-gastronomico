@@ -28,7 +28,7 @@ public static partial class Regras
         return t.Length <= max ? t : throw new RegraException($"{rotulo}: use no máximo {max} caracteres.", campo: campo);
     }
 
-    private static bool Invisivel(char c) => char.IsControl(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator || c == '\u3164';
+    private static bool Invisivel(char c) => char.IsControl(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator || c is '\u3164' or '\ufffe' or '\uffff';
 
     public static T Escolha<T>(T? valor, string campo, string rotulo) where T : struct, Enum =>
         valor is { } v && Enum.IsDefined(v) ? v : throw new RegraException($"{rotulo}: escolha uma opção.", campo: campo);
@@ -63,7 +63,8 @@ public static partial class Regras
     /// <summary>"  José da SILVA" e "Jose da Silva" são a mesma pessoa nas listas de presença.</summary>
     public static string ChaveNome(string nome)
     {
-        var semAcento = nome.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
+        // U+FFFE não é letra, e a separação dos acentos falha com ele.
+        var semAcento = nome.Replace("\ufffe", "").Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
         return Espacos().Replace(string.Concat(semAcento).ToLowerInvariant(), " ").Trim();
     }
 

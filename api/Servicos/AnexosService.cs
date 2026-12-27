@@ -17,10 +17,12 @@ public interface IAnexosService
 /// Fotos e documentos, guardados dentro do banco: entram na cópia de segurança e somem junto com o registro.
 /// Termos de parceiros só abrem para a coordenação.
 /// </summary>
-public sealed class AnexosService(Banco db, Contexto quem, Relogio relogio, LimiteTentativas limite) : IAnexosService
+public sealed class AnexosService(Banco db, Contexto quem, Relogio relogio, LimiteTentativas limite, Ambiente ambiente) : IAnexosService
 {
     public const int TamanhoMaximo = 10_000_000;
     private const int PorRegistro = 20;
+    /// <summary>A demonstração pode estar aberta por um link de teste, no computador de alguém: não pode encher o disco.</summary>
+    public const long NaDemonstracao = 200_000_000;
 
     public async Task<IReadOnlyList<AnexoResponse>> ListarAsync(TipoAnexo tipo, string alvo, CancellationToken ct)
     {
@@ -35,6 +37,8 @@ public sealed class AnexosService(Banco db, Contexto quem, Relogio relogio, Limi
         ConferirLiberacao(tipo, alvo);
         if (await db.Anexos.CountAsync(a => a.Tipo == tipo && a.Alvo == alvo, ct) >= PorRegistro)
             throw new RegraException($"Este registro já tem {PorRegistro} arquivos. Exclua um para incluir outro.", 409, "arquivo");
+        if (ambiente.Demo && await db.Anexos.SumAsync(a => (long)a.Tamanho, ct) >= NaDemonstracao)
+            throw new RegraException("A demonstração chegou ao limite de arquivos. Exclua algum para incluir outro.", 409, "arquivo");
         using var memoria = new MemoryStream();
         await arquivo.CopyToAsync(memoria, ct);
         if (memoria.Length > TamanhoMaximo) throw new RegraException("O arquivo é grande demais. O limite é 10 MB.", 413, "arquivo");
